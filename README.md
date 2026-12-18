@@ -2,7 +2,7 @@
 
 Une page de jeux pour la famille, affichée sur la télé (PC portable en HDMI). Chaque joueur scanne un QR code et joue sur son téléphone, sans compte ni application.
 
-**5 jeux** : Quiz de Noël (30 questions) · Mimes, dessins et mots interdits · Roue des défis · Escape game « Le Grinch a volé la hotte » · Grand Prix final avec podium.
+**3 jeux** : Quiz de Noël (20 questions tirées parmi 30) · Escape game « Le Grinch a volé la hotte » en 10 coffres (indice disponible au bout de 20 secondes) · Photos de famille : trouver l'année puis le mois. Puis un classement final avec podium.
 
 Sans configuration, la page marche déjà en **mode télé** (on joue à la souris, les points se donnent avec les boutons + et −). Pour les téléphones, il faut Firebase (gratuit, 10 minutes, une seule fois).
 
@@ -35,8 +35,14 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 3. Passe d'un jeu à l'autre avec les onglets du haut. Les scores s'additionnent jusqu'au **Grand Prix final**.
 4. **Nouvelle partie** remet les scores à zéro et crée un nouveau code de salle.
 
-Conseils : un ado capitaine par équipe avec 3 adultes. Prévois de quoi dessiner (feuilles ou ardoise) pour les mimes en mode Dessin. Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
+Conseils : un ado capitaine par équipe avec 3 adultes. Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
+
+## Préparer le jeu des photos
+
+Sur le PC qui sera branché à la télé, ouvre l'onglet **Photos de famille** → **Ajouter des photos**. Choisis des photos JPEG (les photos HEIC d'iPhone ne s'affichent pas dans Chrome : exporte-les en JPEG). La date est lue automatiquement dans la photo ou dans son nom (`IMG_20191224…`) ; les photos encadrées en rouge n'ont pas de date, complète l'année et le mois. Les photos restent dans le navigateur de ce PC : elles ne sont ni envoyées sur Internet ni mises sur GitHub. Prépare-les donc dans le même navigateur que celui du soir de Noël.
+
+Points : année exacte 3 points, à un an près 1 point ; mois exact 2 points, à un mois près 1 point.
 
 ## Personnaliser
 
-Toutes les questions, cartes, défis et énigmes sont dans `data.js` : modifie ou ajoute des lignes en gardant le même format.
+Les questions du quiz et les énigmes de l'escape game sont dans `data.js` (avec le nombre de questions `QUIZ_NB` et le délai avant l'indice `INDICE_DELAI`) : modifie ou ajoute des lignes en gardant le même format.

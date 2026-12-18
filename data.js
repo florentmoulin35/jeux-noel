@@ -1,5 +1,8 @@
 // Contenu des jeux. Modifiez librement : ajoutez des questions, des mots ou des défis.
 
+// Nombre de questions tirées au sort à chaque partie (mélange de Facile, Moyen et Expert)
+window.QUIZ_NB = 20;
+
 // Quiz : [question, [4 réponses], index de la bonne réponse (0 à 3), niveau]
 window.QUIZ = [
   ["Comment s'appelle le renne au nez rouge ?", ["Comète", "Rudolph", "Tonnerre", "Fringant"], 1, "Facile"],
@@ -34,73 +37,19 @@ window.QUIZ = [
   ["En quelle année est sorti le film Maman, j'ai raté l'avion ?", ["1986", "1990", "1994", "1998"], 1, "Expert"]
 ];
 
-// Mimes, dessins, mots interdits : [mot à faire deviner, [3 mots interdits]]
-window.CARTES = [
-  ["Père Noël", ["barbe", "rouge", "cadeaux"]],
-  ["Sapin", ["arbre", "vert", "boules"]],
-  ["Renne", ["Rudolph", "animal", "traîneau"]],
-  ["Bonhomme de neige", ["carotte", "froid", "blanc"]],
-  ["Bûche", ["dessert", "chocolat", "gâteau"]],
-  ["Guirlande", ["lumières", "sapin", "décoration"]],
-  ["Cheminée", ["feu", "descendre", "bois"]],
-  ["Lutin", ["oreilles", "petit", "aider"]],
-  ["Traîneau", ["rennes", "glisser", "neige"]],
-  ["Étoile", ["ciel", "briller", "sommet"]],
-  ["Chaussette", ["pied", "cheminée", "suspendre"]],
-  ["Flocon", ["neige", "blanc", "tomber"]],
-  ["Patin à glace", ["patinoire", "glisser", "lames"]],
-  ["Bataille de boules de neige", ["lancer", "froid", "blanc"]],
-  ["Calendrier de l'Avent", ["chocolat", "cases", "décembre"]],
-  ["Papier cadeau", ["emballer", "scotch", "déchirer"]],
-  ["Huîtres", ["mer", "coquille", "ouvrir"]],
-  ["Foie gras", ["canard", "toast", "entrée"]],
-  ["Crèche", ["Jésus", "bœuf", "âne"]],
-  ["Grinch", ["vert", "voler", "méchant"]],
-  ["Maman, j'ai raté l'avion", ["Kevin", "film", "cambrioleurs"]],
-  ["La Reine des neiges", ["Elsa", "glace", "Olaf"]],
-  ["Ski", ["montagne", "neige", "pistes"]],
-  ["Chocolat chaud", ["boire", "tasse", "lait"]],
-  ["Pain d'épices", ["biscuit", "bonhomme", "miel"]],
-  ["Marché de Noël", ["chalets", "vin chaud", "acheter"]],
-  ["Dinde", ["farcir", "volaille", "four"]],
-  ["Écharpe", ["cou", "laine", "froid"]],
-  ["Gui", ["embrasser", "plante", "Nouvel An"]],
-  ["Champagne", ["bulles", "bouteille", "trinquer"]],
-  ["Boule à neige", ["secouer", "verre", "flocons"]],
-  ["Sucre d'orge", ["canne", "rayé", "bonbon"]],
-  ["Feu d'artifice", ["Nouvel An", "ciel", "exploser"]],
-  ["Igloo", ["glace", "maison", "Inuit"]],
-  ["Pingouin", ["banquise", "oiseau", "noir et blanc"]],
-  ["Ours polaire", ["blanc", "pôle", "animal"]],
-  ["Hotte du Père Noël", ["sac", "dos", "cadeaux"]],
-  ["Clochette", ["sonner", "ding", "Jingle"]],
-  ["Raclette", ["fromage", "fondre", "pommes de terre"]],
-  ["Luge", ["glisser", "neige", "pente"]]
-];
-
-// Roue des défis : [nom court sur la roue, défi complet]
-window.DEFIS = [
-  ["Opéra", "Chante le refrain de « Vive le vent » comme un chanteur d'opéra."],
-  ["Ho ho ho", "Imite le rire du Père Noël. La famille vote : réussi si la majorité lève le pouce."],
-  ["Lutin", "Danse 15 secondes comme un lutin survolté."],
-  ["Blague", "Raconte une blague. Si au moins une personne rit, c'est gagné !"],
-  ["Rimes", "Trouve 5 mots qui riment avec « Noël » en 20 secondes."],
-  ["Imitation", "Imite quelqu'un de la famille : les autres doivent deviner qui en 30 secondes."],
-  ["Compliments", "Fais un compliment sincère à chaque personne autour de la table."],
-  ["Statue", "Reste figé en bonhomme de neige 30 secondes pendant que l'équipe adverse essaie de te faire rire."],
-  ["Joker", "Joker ! Rien à faire, le point est pour toi."],
-  ["Accent", "Présente le menu du repas avec l'accent de ton choix."],
-  ["Fredonne", "Fredonne un chant de Noël bouche fermée : ton équipe doit le trouver en 30 secondes."],
-  ["Défi libre", "L'équipe adverse t'invente un petit défi (gentil !) à réaliser tout de suite."]
-];
-
-// Escape game « Le Grinch a volé la hotte » : 6 coffres à ouvrir.
+// Escape game « Le Grinch a volé la hotte » : 10 coffres à ouvrir.
+// L'indice ne peut être demandé qu'après INDICE_DELAI secondes sur un coffre.
+window.INDICE_DELAI = 20;
 // Réponses comparées sans accents, sans espaces, sans majuscules.
 window.ENIGMES = [
   { titre: "Coffre 1 · Le traîneau", texte: "Le cadenas du traîneau s'ouvre avec un nombre : multipliez le nombre de rennes du Père Noël (Rudolph compris) par le nombre de Rois mages.", indice: "9 rennes, 3 Rois mages.", rep: ["27"] },
-  { titre: "Coffre 2 · La charade", texte: "Mon premier est un mot qui veut dire « à elle ». Mon second est un arbre des forêts des Landes. Mon tout se décore à Noël.", indice: "« Sa » + un arbre aux aiguilles…", rep: ["sapin"] },
+  { titre: "Coffre 2 · La première charade", texte: "Mon premier est un mot qui veut dire « à elle ». Mon second est un arbre des forêts des Landes. Mon tout se décore à Noël.", indice: "« Sa » + un arbre aux aiguilles…", rep: ["sapin"] },
   { titre: "Coffre 3 · Le message codé", texte: "Le Grinch a codé ce mot en avançant chaque lettre d'un cran dans l'alphabet : M V U J O. Retrouvez le mot.", indice: "M devient L, V devient U…", rep: ["lutin"] },
   { titre: "Coffre 4 · L'atelier", texte: "Un lutin emballe 3 cadeaux le lundi, 6 le mardi, 12 le mercredi. Combien en emballe-t-il le jeudi ?", indice: "Chaque jour, il en fait le double.", rep: ["24"] },
   { titre: "Coffre 5 · L'anagramme", texte: "Remettez ces lettres dans l'ordre pour trouver ce qui brille en haut du sapin : L O T I E E", indice: "Ça commence par É.", rep: ["etoile"] },
-  { titre: "Coffre 6 · La hotte", texte: "Dernier cadenas ! Additionnez les nombres trouvés dans le coffre 1 et le coffre 4.", indice: "27 + 24", rep: ["51"] }
+  { titre: "Coffre 6 · La deuxième charade", texte: "Mon premier roule sur des rails. Mon second coule du robinet. Mon tout glisse sur la neige, tiré par des rennes.", indice: "Train + eau…", rep: ["traineau"] },
+  { titre: "Coffre 7 · Le calendrier", texte: "Combien de jours faut-il attendre entre le 25 décembre et le 1er janvier ?", indice: "Comptez sur vos doigts : 26, 27, 28…", rep: ["7"] },
+  { titre: "Coffre 8 · Le miroir du Grinch", texte: "Le Grinch a écrit ce mot à l'envers : U A E D A C. Remettez-le à l'endroit.", indice: "Lisez de droite à gauche.", rep: ["cadeau"] },
+  { titre: "Coffre 9 · La tournée", texte: "Le Père Noël passe dans 8 rues. Chaque rue a 5 maisons, et chaque maison 2 enfants. Combien d'enfants reçoivent un cadeau ?", indice: "8 × 5 × 2", rep: ["80"] },
+  { titre: "Coffre 10 · La hotte", texte: "Dernier cadenas ! Additionnez les nombres trouvés dans les coffres 1, 4 et 7.", indice: "27 + 24 + 7", rep: ["58"] }
 ];

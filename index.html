@@ -13,17 +13,17 @@
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#8a1625 0%,var(--bg) 45%,var(--bg2) 100%) fixed;color:var(--snow);font:17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.fest{font-family:"Mountains of Christmas",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
-button,input{font:inherit}
+button,input,select{font:inherit}
 button{cursor:pointer;border:0;border-radius:14px;padding:12px 20px;min-height:48px;font-weight:900;background:var(--gold);color:var(--ink)}
 button.ghost{background:transparent;color:var(--snow);border:2px solid rgba(255,255,255,.45)}
 button.alt{background:var(--snow);color:var(--ink)}
 .card button.alt{background:#2a1a120f;border:2px solid #2a1a1226}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-input{font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid #d8cfc2;background:#fff;color:var(--ink);width:100%}
+input,select{font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid #d8cfc2;background:#fff;color:var(--ink);width:100%}
 .snow{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(2px 2px at 20px 30px,#fff8 50%,transparent 51%),radial-gradient(3px 3px at 120px 80px,#fff6 50%,transparent 51%),radial-gradient(2px 2px at 200px 150px,#fff7 50%,transparent 51%),radial-gradient(2px 2px at 60px 200px,#fff5 50%,transparent 51%);background-size:240px 240px;animation:fall 18s linear infinite}
 @keyframes fall{to{background-position:0 240px,40px 240px,-30px 240px,20px 240px}}
-@media (prefers-reduced-motion:reduce){.snow,.conf i{animation:none!important}.wheel{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.snow,.conf i{animation:none!important}}
 #app{position:relative;z-index:1;min-height:100%}
 /* Barre du haut (télé) */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px max(3vw,16px);background:#0003}
@@ -56,12 +56,21 @@ main{padding:8px max(3vw,16px) 40px;max-width:1600px;margin:0 auto}
 .qr{background:#fff;border-radius:16px;padding:10px;display:inline-block;line-height:0}
 .qr svg{width:min(320px,70vw);height:auto}
 .timer{font-size:clamp(60px,9vw,150px);font-weight:900;line-height:1;color:var(--bg)}
-.secret{font-size:clamp(34px,4.5vw,80px);font-weight:900;line-height:1.05}
-.forbid{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.forbid span{background:#d6453d;color:#fff;padding:6px 14px;border-radius:99px;font-weight:900;text-decoration:line-through}
-.wheelbox{position:relative;width:min(560px,86vw);aspect-ratio:1;margin:0 auto}
-.wheel{width:100%;height:100%;transition:transform 5s cubic-bezier(.12,.75,.12,1)}
-.pointer{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:0;height:0;border-left:22px solid transparent;border-right:22px solid transparent;border-top:40px solid var(--gold);filter:drop-shadow(0 4px 0 #0005);z-index:2}
+.phgame{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.phgame{grid-template-columns:minmax(0,1fr)}}
+.phframe{background:#1a0509;border-radius:24px;padding:12px;box-shadow:0 14px 0 #0003;display:grid;place-items:center;min-height:300px}
+.phframe img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain;border-radius:12px;border:10px solid #fff;box-shadow:0 8px 24px #0008}
+.phl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:18px}
+.phi{border-radius:14px;background:#0000000a;overflow:hidden}
+.phi.warn{outline:3px solid #d6453d}
+.phi img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#0001}
+.phi .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto}
+.phi input,.phi select{width:100%;padding:8px;font-size:16px}
+.upl{display:inline-flex;align-items:center;background:var(--gold);color:var(--ink);font-weight:900;padding:12px 20px;border-radius:14px;cursor:pointer;min-height:48px}
+.vh{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#phf:focus-visible~.upl,.row:focus-within>.upl{outline:3px solid var(--gold)}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.months button{min-height:60px;font-size:18px}
 .track{display:flex;gap:6px;margin:12px 0}
 .track span{flex:1;height:22px;border-radius:8px;background:#0000001a}
 .track span.on{background:var(--gold)}
