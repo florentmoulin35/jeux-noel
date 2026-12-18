@@ -437,7 +437,7 @@ function startHost() {
       <nav id="nav"></nav>
       <main id="main"></main>
       <aside id="adm" class="drawer" aria-label="Corrections" hidden></aside>
-      <div class="credit">Créé par <b>Florent Moulin</b> · Noël 2026</div>`;
+      <div class="credit"><b>Noël Moulin</b> 2026</div>`;
     if ($('#lk')) $('#lk').onclick = () => lock(true);
     $('#fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
   }
@@ -993,7 +993,7 @@ function startHost() {
   // ---------- Démarrage ----------
   // Écran d'ouverture signé (4 secondes, un clic le fait disparaître).
   const splash = document.createElement('div'); splash.className = 'splash'; splash.setAttribute('role', 'presentation');
-  splash.innerHTML = `<div><div class="fmbig" aria-hidden="true">FM</div><h1>Jeux de Noël chez les MOULIN</h1><p>Une création de <b>Florent Moulin</b></p><small>Noël 2026 · Quiz · Escape game · Photos de famille</small></div>`;
+  splash.innerHTML = `<div><div class="fmbig" aria-hidden="true">FM</div><h1>Jeux de Noël chez les MOULIN</h1><p><b>Noël Moulin 2026</b></p><small>Quiz · Escape game · Photos de famille</small></div>`;
   splash.addEventListener('click', () => splash.remove());
   splash.addEventListener('animationend', e => { if (e.target === splash) splash.remove(); });
   shell();
@@ -1048,7 +1048,7 @@ function startPhone(code) {
         <input id="nm" maxlength="20" autocomplete="given-name" required style="margin-top:8px" value="${esc(me ? me.name : '')}">
         <p class="muted">Ton équipe sera choisie automatiquement.</p>
         <button type="submit" style="width:100%">C'est parti !</button>
-      </form><div class="credit">Créé par <b>Florent Moulin</b> · Noël 2026</div></div>`;
+      </form><div class="credit"><b>Noël Moulin</b> 2026</div></div>`;
     $('#jf').onsubmit = e => {
       e.preventDefault();
       const name = $('#nm').value.trim().slice(0, 20); if (!name) return;
@@ -1126,7 +1126,7 @@ function startPhone(code) {
       body = `<div class="card"><p class="mid">${esc(s.msg)}</p></div>`;
     }
     const keep = $('#cv') ? $('#cv').value : '';
-    app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p><div class="credit">Créé par <b>Florent Moulin</b> · Noël 2026</div></div>`;
+    app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p><div class="credit"><b>Noël Moulin</b> 2026</div></div>`;
     if ($('#cv')) $('#cv').value = keep;
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cv').value.trim(); if (v) { send({a: 'code', v: v.slice(0, 30)}); $('#cv').value = ''; } };
