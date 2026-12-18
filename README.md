@@ -31,17 +31,23 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 ## Le soir de Noël
 
 1. Branche le PC à la télé, ouvre l'adresse de la page dans Chrome, clique **Plein écran**.
-2. Onglet **Joueurs** : chacun scanne le QR code, tape son prénom et choisit Rennes ou Lutins. Un joueur sans téléphone peut être ajouté à la main.
-3. Passe d'un jeu à l'autre avec les onglets du haut. Les scores s'additionnent jusqu'au **Grand Prix final**.
+2. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer ; le bouton ⇄ change un joueur d'équipe. Un joueur sans téléphone peut être ajouté à la main.
+3. Passe d'un jeu à l'autre avec les onglets du haut. À la fin de chaque jeu, une animation annonce les scores des équipes, le podium individuel (1er, 2e, 3e) puis les autres joueurs. L'onglet **Classement final** montre les deux classements et relance l'animation.
 4. **Nouvelle partie** remet les scores à zéro et crée un nouveau code de salle.
 
-Conseils : un ado capitaine par équipe avec 3 adultes. Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
+Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
+
+## Les points
+
+Chaque joueur a son score. Le score d'une équipe est la somme des scores de ses joueurs ; si une équipe a un joueur de moins, elle reçoit pour chaque joueur manquant la moyenne (arrondie) des scores de ses joueurs.
+
+- Quiz : 1 point par bonne réponse.
+- Escape game : 1 point à celui qui tape le bon code ; à l'ouverture du dernier coffre, chaque joueur de l'équipe gagne 3 points (1re équipe) ou 1 point (2e). Un indice coûte 1 point à celui qui le demande.
+- Photos : année exacte 3 points, à un an près 1 point ; mois exact 2 points, à un mois près 1 point.
 
 ## Préparer le jeu des photos
 
 Sur le PC qui sera branché à la télé, ouvre l'onglet **Photos de famille** → **Ajouter des photos**. Choisis des photos JPEG (les photos HEIC d'iPhone ne s'affichent pas dans Chrome : exporte-les en JPEG). La date est lue automatiquement dans la photo ou dans son nom (`IMG_20191224…`) ; les photos encadrées en rouge n'ont pas de date, complète l'année et le mois. Les photos restent dans le navigateur de ce PC : elles ne sont ni envoyées sur Internet ni mises sur GitHub. Prépare-les donc dans le même navigateur que celui du soir de Noël.
-
-Points : année exacte 3 points, à un an près 1 point ; mois exact 2 points, à un mois près 1 point.
 
 ## Personnaliser
 

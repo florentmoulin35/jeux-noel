@@ -71,12 +71,48 @@ main{padding:8px max(3vw,16px) 40px;max-width:1600px;margin:0 auto}
 #phf:focus-visible~.upl,.row:focus-within>.upl{outline:3px solid var(--gold)}
 .months{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .months button{min-height:60px;font-size:18px}
+.rk{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #2a1a1218;font-size:clamp(18px,1.6vw,26px)}
+.rk .rn{width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;background:#2a1a1212;font-weight:900;flex:none}
+.rk:nth-of-type(1) .rn{background:var(--gold)}
+.rk .rs{margin-left:auto;font-weight:900}
+/* Animation de fin de jeu */
+.fx{position:fixed;inset:0;z-index:20;overflow:auto;background:radial-gradient(120% 80% at 50% 110%,#7a1424 0%,#2b0710 45%,#0d0a1f 100%);color:var(--snow);animation:fxin .6s ease-out both}
+@keyframes fxin{from{opacity:0}}
+.fxsky,.fxsnow{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.fxsky b{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px #fff8;animation:twinkle 2.4s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.15;transform:scale(.5)}}
+.fxsnow i{position:absolute;top:-40px;color:#fff;opacity:.85;font-style:normal;animation:flake linear infinite}
+@keyframes flake{to{transform:translate(40px,115vh) rotate(360deg)}}
+.fxin{position:relative;max-width:1200px;margin:0 auto;padding:clamp(24px,4vh,56px) 16px 40px;text-align:center}
+.fxt{font-size:clamp(48px,7vw,120px);color:var(--gold);text-shadow:0 0 24px #f3c24466,0 4px 0 #0006;animation:pop .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.4)}}
+.fxteams{display:flex;justify-content:center;align-items:center;gap:clamp(12px,3vw,40px);margin-top:20px;animation:rise .7s .6s both}
+.fxteams em{font-style:normal;opacity:.7;font-size:20px}
+.fxteam{background:var(--c);border-radius:22px;padding:14px clamp(18px,3vw,40px);min-width:min(260px,40vw);box-shadow:0 10px 0 #0005}
+.fxteam span{display:block;font-weight:900;font-size:clamp(18px,1.8vw,28px)}
+.fxteam b{display:block;font-size:clamp(48px,6vw,96px);line-height:1}
+.fxteam.win{outline:5px solid var(--gold);box-shadow:0 0 40px #f3c24499,0 10px 0 #0005}
+.fxwin{font-size:clamp(20px,2vw,32px);font-weight:900;margin:18px 0 0;animation:rise .7s 2.1s both}
+.fxpod{display:flex;justify-content:center;align-items:flex-end;gap:clamp(8px,2vw,24px);margin-top:28px}
+.fxp{width:min(260px,30vw);display:flex;flex-direction:column;align-items:center;animation:rise .8s var(--d) both}
+.fxn{font-weight:900;font-size:clamp(20px,2.4vw,40px);overflow-wrap:anywhere}
+.fxs{font-size:clamp(16px,1.5vw,24px);opacity:.85;margin-bottom:8px}
+.fxstep{width:100%;border-radius:16px 16px 0 0;display:grid;place-items:start center;padding-top:10px;font-weight:900;font-size:clamp(40px,5vw,80px);color:#2a1a12}
+.p1 .fxstep{height:clamp(150px,22vh,240px);background:linear-gradient(#ffe38a,#e0a800);box-shadow:0 0 50px #f3c244aa}
+.p2 .fxstep{height:clamp(110px,16vh,180px);background:linear-gradient(#f4f4f4,#b9bec6)}
+.p3 .fxstep{height:clamp(80px,11vh,130px);background:linear-gradient(#f0b27a,#b06a2c)}
+.p1 .fxn{color:var(--gold);font-size:clamp(26px,3vw,52px)}
+.fxrest{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px;animation:rise .7s 5.2s both}
+.fxrest span{background:#ffffff1f;padding:8px 16px;border-radius:99px;font-size:clamp(16px,1.5vw,22px)}
+.fxbtn{margin-top:28px;animation:rise .6s 5.6s both}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+@media (prefers-reduced-motion:reduce){.fx,.fx *{animation:none!important}}
 .track{display:flex;gap:6px;margin:12px 0}
 .track span{flex:1;height:22px;border-radius:8px;background:#0000001a}
 .track span.on{background:var(--gold)}
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:16px;margin-top:20px}
 .podium div{width:min(240px,40vw);border-radius:18px 18px 0 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:16px;color:#fff;font-weight:900;text-align:center}
-.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
 .conf i{position:absolute;top:-20px;width:10px;height:16px;animation:drop 3.5s linear forwards}
 @keyframes drop{to{transform:translateY(110vh) rotate(720deg)}}
 .err{color:var(--ko);font-weight:900}

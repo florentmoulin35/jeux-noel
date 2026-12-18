@@ -106,15 +106,29 @@ function startHost() {
     quiz: {ord: pickQuiz(), i: 0, rev: false, ans: {}, turn: 0},
     esc: newEsc(),
     photos: [],
-    ph: newPh()
+    ph: newPh(),
+    fx: null
   });
   let S = store.get('noel-host', null);
   if (!S || S.v !== 2) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
 
   const VIEWS = [['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['final', 'Classement final']];
-  const tot = t => S.teams[t].b + Object.values(S.P).filter(p => p.t === t).reduce((a, p) => a + p.s, 0);
+  // Score d'équipe = somme des scores individuels. Une équipe qui a moins de joueurs reçoit,
+  // pour chaque joueur manquant, la moyenne (arrondie) des scores de ses propres joueurs.
+  const members = t => Object.values(S.P).filter(p => p.t === t);
+  const sumT = t => members(t).reduce((a, p) => a + p.s, 0);
+  const bonusT = t => { const n = members(t).length, o = members(1 - t).length; return n && n < o ? Math.round(sumT(t) / n) * (o - n) : 0; };
+  const tot = t => S.teams[t].b + sumT(t) + bonusT(t);
+  // Nouvelle recrue : dans l'équipe qui a le moins de joueurs (au hasard en cas d'égalité).
+  const autoTeam = () => { const a = members(0).length, b = members(1).length; return a === b ? Math.floor(Math.random() * 2) : a < b ? 0 : 1; };
   const pls = t => Object.entries(S.P).filter(([, p]) => t === undefined || p.t === t);
   const online = () => Object.entries(S.P).filter(([, p]) => p.on);
+  // Classement individuel : rang partagé en cas d'égalité.
+  function ranking() {
+    const l = pls().map(([id, p]) => ({id, n: p.n, t: p.t, s: p.s})).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n));
+    l.forEach((x, i) => x.r = i && l[i - 1].s === x.s ? l[i - 1].r : i + 1);
+    return l;
+  }
   const urls = {};
   async function photoUrl(id) { if (urls[id]) return urls[id]; const b = await pdb.get(id); if (!b) return ''; return urls[id] = URL.createObjectURL(b); }
 
@@ -130,9 +144,10 @@ function startHost() {
       const v = snap.val() || {};
       for (const [id, p] of Object.entries(v)) {
         if (!p || typeof p.name !== 'string') continue;
-        const t = p.team === 1 ? 1 : 0, name = p.name.slice(0, 20);
-        if (!S.P[id]) S.P[id] = {n: name, t, s: 0, on: !!p.online};
-        else Object.assign(S.P[id], {n: name, t, on: !!p.online});
+        const name = p.name.slice(0, 20);
+        if (!S.P[id]) S.P[id] = {n: name, t: autoTeam(), s: 0, on: !!p.online};
+        else Object.assign(S.P[id], {n: name, on: !!p.online});
+        if (p.team !== S.P[id].t) room.child('players/' + id + '/team').set(S.P[id].t);
       }
       for (const id of Object.keys(S.P)) if (!v[id] && !id.startsWith('tv')) S.P[id].on = false;
       render();
@@ -151,6 +166,10 @@ function startHost() {
   function screenFor(id) {
     const p = S.P[id], hdr = {n: p.n, team: S.teams[p.t].n, t: p.t, s: p.s, ts: [tot(0), tot(1)], tn: [S.teams[0].n, S.teams[1].n]};
     const att = msg => ({s: 'att', msg, hdr});
+    if (S.fx) {
+      const R = ranking(), me = R.find(x => x.id === id), a = tot(0), b = tot(1);
+      return {s: 'rank', title: S.fx.title, r: me ? me.r : 0, of: R.length, sc: p.s, team: a === b ? 'Égalité entre les équipes' : 'Équipe ' + S.teams[a > b ? 0 : 1].n + ' en tête', hdr};
+    }
     switch (S.view) {
       case 'quiz': {
         const q = QUIZ[S.quiz.ord[S.quiz.i]];
@@ -177,8 +196,8 @@ function startHost() {
         return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (a.m === undefined ? 'Pas de réponse.' : sc === 2 ? 'Mois exact, +2 !' : sc === 1 ? 'À un mois près, +1 !' : `Tu avais dit ${MOIS[a.m - 1]}.`));
       }
       case 'final': {
-        const w = tot(0) === tot(1) ? 'Égalité parfaite !' : 'L\u2019équipe ' + S.teams[tot(0) > tot(1) ? 0 : 1].n + ' gagne !';
-        return att(w + ' Tu as marqué ' + p.s + ' point' + (p.s > 1 ? 's' : '') + '.');
+        const me = ranking().find(x => x.id === id);
+        return att('Classement : tu es ' + (me ? (me.r === 1 ? '1er' : me.r + 'e') : '?') + ' avec ' + p.s + ' point' + (Math.abs(p.s) > 1 ? 's' : '') + '.');
       }
       default: return att('Tu es dans l\u2019équipe ' + S.teams[p.t].n + '. Le jeu va commencer, regarde la télé !');
     }
@@ -200,29 +219,37 @@ function startHost() {
     if (m.a === 'ans' && S.view === 'quiz' && !S.quiz.rev && Number.isInteger(m.i) && m.i >= 0 && m.i < 4) {
       if (S.quiz.ans[id] === undefined) { S.quiz.ans[id] = m.i; beep(880, .08); }
     }
-    if (m.a === 'code' && S.view === 'esc') tryCode(p.t, m.v);
-    if (m.a === 'hint' && S.view === 'esc') hint(p.t);
+    if (m.a === 'code' && S.view === 'esc') tryCode(p.t, m.v, id);
+    if (m.a === 'hint' && S.view === 'esc') hint(p.t, id);
     if (m.a === 'py' && S.view === 'photos' && S.ph.phase === 'y' && Number.isInteger(m.v) && m.v > 1900 && m.v < 2100) { (S.ph.ans[id] = S.ph.ans[id] || {}).y = m.v; beep(880, .08); }
     if (m.a === 'pm' && S.view === 'photos' && S.ph.phase === 'm' && Number.isInteger(m.v) && m.v >= 1 && m.v <= 12) { (S.ph.ans[id] = S.ph.ans[id] || {}).m = m.v; beep(880, .08); }
     save(); render();
   }
 
   // ---------- Escape game ----------
-  function tryCode(t, v) {
+  // Points individuels : +1 pour qui ouvre un coffre ; à l'arrivée, chaque membre de l'équipe gagne +3 (1re) ou +1 (2e).
+  function tryCode(t, v, pid) {
     const e = S.esc, T = e.T[t];
     if (!e.on || T.st >= ENIGMES.length) return false;
     const g = ENIGMES[T.st];
     if (g.rep.some(r => norm(r) === norm(v))) {
       T.st++; T.hint = false; T.err = 0; T.since = Date.now(); beep(990, .2);
-      if (T.st >= ENIGMES.length) { T.fin = Date.now(); e.rank.push(t); S.teams[t].b += e.rank.length === 1 ? 5 : 3; }
+      if (pid && S.P[pid]) { S.P[pid].s++; T.by = S.P[pid].n; } else { S.teams[t].b++; T.by = ''; }
+      if (T.st >= ENIGMES.length) {
+        T.fin = Date.now(); e.rank.push(t);
+        const bonus = e.rank.length === 1 ? 3 : 1, mem = pls(t);
+        if (mem.length) mem.forEach(([, p]) => p.s += bonus); else S.teams[t].b += bonus * 4;
+        if (e.rank.length === 2) setTimeout(() => celebrate('Fin de l\u2019escape game'), 1500);
+      }
       return true;
     }
     T.err++; beep(200, .25); return false;
   }
-  function hint(t) {
+  function hint(t, pid) {
     const T = S.esc.T[t];
     if (!S.esc.on || T.hint || T.st >= ENIGMES.length || Date.now() - T.since < HINT_MS - 500) return;
-    T.hint = true; T.h++; S.teams[t].b -= 1;
+    T.hint = true; T.h++;
+    if (pid && S.P[pid]) S.P[pid].s -= 1; else S.teams[t].b -= 1;
   }
 
   // ---------- Jeu des photos ----------
@@ -251,7 +278,7 @@ function startHost() {
   function renderTop() {
     $('#scores').innerHTML = [0, 1].map(t => `
       <div class="score"><span class="dot d${t}"></span><span class="nm">${esc(S.teams[t].n)}</span><b>${tot(t)}</b>
-      <button data-sc="${t}:-1" aria-label="Retirer un point">−</button><button data-sc="${t}:1" aria-label="Ajouter un point">+</button></div>`).join('');
+      ${Object.keys(S.P).length ? '' : `<button data-sc="${t}:-1" aria-label="Retirer un point">−</button><button data-sc="${t}:1" aria-label="Ajouter un point">+</button>`}</div>`).join('');
     $('#nav').innerHTML = VIEWS.map(([k, l]) => `<button data-v="${k}" aria-current="${S.view === k}">${l}</button>`).join('');
   }
   function renderView() {
@@ -271,7 +298,7 @@ function startHost() {
     return `<div class="grid2">
       <section class="card">
         ${db ? `<h2 class="big">Scannez pour jouer</h2>
-          <p class="mid">Chaque joueur scanne le QR code avec l'appareil photo de son téléphone, tape son prénom et choisit son équipe.</p>
+          <p class="mid">Chaque joueur scanne le QR code avec l'appareil photo de son téléphone et tape son prénom. Les équipes se forment automatiquement ; le bouton ⇄ change un joueur d'équipe.</p>
           <div class="row" style="align-items:flex-start;gap:24px"><div class="qr" id="qr"></div>
           <div><p class="muted" style="margin:0">Code de la salle</p><p class="big" style="margin:0;letter-spacing:.1em">${S.code}</p>
           <p class="muted" style="overflow-wrap:anywhere">${esc(joinUrl())}</p></div></div>`
@@ -279,16 +306,15 @@ function startHost() {
           <p class="mid">Firebase n'est pas encore configuré : on joue à la souris sur le PC, et les points vont aux équipes. Pour jouer avec les téléphones, suivez l'étape 1 du fichier README.</p>`}
         <form id="addp" class="row" style="margin-top:20px">
           <input id="addn" placeholder="Ajouter un joueur sans téléphone" maxlength="20" style="flex:1 1 220px">
-          <button type="submit" data-addt="0" style="background:var(--t0);color:#fff">${esc(S.teams[0].n)}</button>
-          <button type="submit" data-addt="1" style="background:var(--t1);color:#fff">${esc(S.teams[1].n)}</button>
+          <button type="submit">Ajouter</button>
         </form>
       </section>
       <section class="card">
         <h2 class="big">Les équipes</h2>
-        <p class="muted">Astuce : mettez un ado capitaine dans chaque équipe, avec 3 adultes.</p>
+        <p class="muted">Le score d'une équipe est la somme des scores de ses joueurs. S'il manque un joueur à une équipe, elle reçoit en plus la moyenne de ses joueurs.</p>
         ${[0, 1].map(t => `<div style="margin-top:18px"><div class="row"><span class="dot d${t}"></span>
           <input id="tn${t}" value="${esc(S.teams[t].n)}" data-fixed="1" maxlength="16" aria-label="Nom de l'équipe" style="max-width:240px;font-weight:900">
-          <span class="mid"><b>${tot(t)}</b> pts</span></div>
+          <span class="mid"><b>${tot(t)}</b> pts${bonusT(t) ? ` <span class="muted">(dont +${bonusT(t)} joueur manquant)</span>` : ''}</span></div>
           <div class="players">${pls(t).map(e => plChip(e) + `<button class="alt" style="min-height:32px;padding:0 10px" data-sw="${e[0]}" title="Changer d'équipe">⇄</button>`).join('') || '<span class="muted">Personne pour l\u2019instant</span>'}</div></div>`).join('')}
         <div class="row" style="margin-top:28px">
           <button data-go="quiz">Commencer par le quiz</button>
@@ -326,8 +352,8 @@ function startHost() {
     const e = S.esc, N = ENIGMES.length;
     const fmt = s => Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0');
     if (!e.on) return `<section class="card"><h2 class="big">Le Grinch a volé la hotte du Père Noël !</h2>
-      <p class="mid">Il l'a enfermée derrière ${N} coffres. Chaque équipe résout les énigmes sur ses téléphones (ou ici, sur la télé) et tape le code de chaque coffre. Première équipe à tout ouvrir : +5 points, la seconde : +3.</p>
-      <p class="mid">Un indice se débloque après ${HINT_MS / 1000} secondes sur un coffre, et coûte 1 point.</p>
+      <p class="mid">Il l'a enfermée derrière ${N} coffres. Chaque équipe résout les énigmes ensemble ; le premier qui tape le bon code sur son téléphone gagne 1 point. Quand l'équipe ouvre le dernier coffre, chacun de ses joueurs gagne 3 points si elle arrive première, 1 point si elle est seconde.</p>
+      <p class="mid">Un indice se débloque après ${HINT_MS / 1000} secondes sur un coffre. Il coûte 1 point à celui qui le demande.</p>
       <button data-estart="1">Lancer le chrono</button></section>`;
     return `<div class="grid2">${[0, 1].map(t => {
       const T = e.T[t], g = ENIGMES[T.st], done = T.st >= N;
@@ -335,7 +361,8 @@ function startHost() {
         <div class="row"><span class="dot d${t}"></span><h2 class="big" style="font-family:Nunito">${esc(S.teams[t].n)}</h2><span class="tag" id="et${t}">${fmt(Math.floor(((T.fin || Date.now()) - e.start) / 1000))}</span></div>
         <div class="track">${ENIGMES.map((_, i) => `<span class="${i < T.st ? 'on' : ''}"></span>`).join('')}</div>
         <p class="muted">${T.st} coffre${T.st > 1 ? 's' : ''} ouvert${T.st > 1 ? 's' : ''} sur ${N} · ${T.h} indice${T.h > 1 ? 's' : ''}</p>
-        ${done ? `<p class="big okc">Hotte retrouvée ! ${e.rank[0] === t ? '1re place, +5' : '2e place, +3'}</p>`
+        ${T.by ? `<p class="okc" style="margin:0">Dernier coffre ouvert par ${esc(T.by)} (+1)</p>` : ''}
+        ${done ? `<p class="big okc">Hotte retrouvée ! ${e.rank[0] === t ? '1re place, +3 par joueur' : '2e place, +1 par joueur'}</p>`
         : `<p class="mid" style="margin-bottom:4px"><b>${esc(g.titre)}</b></p><p class="mid" style="margin-top:0">${esc(g.texte)}</p>
           ${T.hint ? `<p class="mid"><b>Indice :</b> ${esc(g.indice)}</p>` : ''}
           ${T.err ? `<p class="err">Mauvais code (${T.err} essai${T.err > 1 ? 's' : ''})</p>` : ''}
@@ -343,7 +370,7 @@ function startHost() {
           ${T.hint ? '' : `<button type="button" class="alt" id="eh${t}" data-ehint="${t}" disabled>Indice</button>`}</form>`}
       </section>`;
     }).join('')}</div>
-    <div class="row" style="margin-top:20px"><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
+    <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game">Terminer et voir les scores</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
   }
 
   function vPhotos() {
@@ -404,19 +431,59 @@ function startHost() {
   }
 
   function vFinal() {
-    const a = tot(0), b = tot(1), w = a === b ? -1 : a > b ? 0 : 1;
-    const max = Math.max(a, b, 1), top = pls().sort((x, y) => y[1].s - x[1].s).slice(0, 3);
-    return `<section class="card" style="text-align:center">
-      <h2 class="fest" style="font-size:clamp(44px,6vw,96px);color:var(--bg)">${w < 0 ? 'Égalité parfaite !' : 'Victoire des ' + esc(S.teams[w].n) + ' !'}</h2>
-      <div class="podium">${[0, 1].map(t => `<div style="height:${170 + 200 * Math.max(0, tot(t)) / max}px;background:var(--t${t})"><span style="font-size:clamp(40px,5vw,80px)">${tot(t)}</span><span>${esc(S.teams[t].n)}</span></div>`).join('')}</div>
-      ${top.length ? `<p class="mid" style="margin-top:28px">Meilleurs joueurs : ${top.map(([, p], i) => `<b>${i + 1}. ${esc(p.n)}</b> (${p.s})`).join(' · ')}</p>` : ''}
-      <button data-conf="1" style="margin-top:16px">Lancer les confettis</button>
-    </section>`;
+    const a = tot(0), b = tot(1), w = a === b ? -1 : a > b ? 0 : 1, R = ranking();
+    return `<div class="grid2">
+      <section class="card">
+        <h2 class="big">Classement des équipes</h2>
+        ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(S.teams[t].n)}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
+        <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(S.teams[t].n) + ' reçoit +' + bonusT(t) + ' pour le joueur manquant').join(', ')}` : ''}.</p>
+        <button data-fx="Classement général" style="margin-top:12px">Lancer l'animation du classement</button>
+      </section>
+      <section class="card">
+        <h2 class="big">Classement individuel</h2>
+        ${R.map(x => `<div class="rk"><span class="rn">${x.r}</span><span class="dot d${x.t}"></span><b>${esc(x.n)}</b><span class="rs">${x.s} pt${Math.abs(x.s) > 1 ? 's' : ''}</span></div>`).join('') || '<p class="muted">Aucun joueur pour l\u2019instant.</p>'}
+      </section></div>`;
+  }
+
+  // ---------- Animation féerique de fin de jeu ----------
+  function jingle() {
+    const n = [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659];
+    n.forEach((f, i) => f && setTimeout(() => beep(f, .22), i * 190));
+    setTimeout(() => [1047, 1319, 1568].forEach((f, i) => setTimeout(() => beep(f, .35), i * 90)), 4600);
+  }
+  function celebrate(title) {
+    S.fx = {title, at: Date.now()}; save(); push();
+    const old = $('#fx'); if (old) old.remove();
+    const R = ranking(), top = R.slice(0, 3), rest = R.slice(3);
+    const order = [1, 0, 2].filter(i => top[i]);
+    const a = tot(0), b = tot(1), wt = a === b ? -1 : a > b ? 0 : 1;
+    const flakes = Array.from({length: 46}, () => `<i style="left:${Math.random() * 100}%;font-size:${10 + Math.random() * 22}px;animation-duration:${6 + Math.random() * 8}s;animation-delay:${-Math.random() * 10}s">\u2745</i>`).join('');
+    const stars = Array.from({length: 30}, () => `<b style="left:${Math.random() * 100}%;top:${Math.random() * 60}%;animation-delay:${Math.random() * 3}s"></b>`).join('');
+    const o = document.createElement('div'); o.id = 'fx'; o.className = 'fx';
+    o.innerHTML = `<div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>
+      <div class="fxin">
+        <h2 class="fest fxt">${esc(title)}</h2>
+        <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>contre</em>')}</div>
+        <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : 'L\u2019équipe ' + esc(S.teams[wt].n) + ' mène la danse !'}</p>
+        ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
+        ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>` : ''}
+        <button data-fxclose="1" class="fxbtn">Continuer</button>
+      </div>`;
+    document.body.appendChild(o);
+    o.addEventListener('click', ev => { if (ev.target.closest('[data-fxclose]')) { S.fx = null; o.remove(); save(); render(); } });
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    o.querySelectorAll('[data-count]').forEach(el => {
+      const end = +el.dataset.count, t0 = performance.now() + (reduce ? 0 : 900), dur = reduce ? 1 : 1400;
+      const step = now => { const k = Math.min(1, Math.max(0, (now - t0) / dur)); el.textContent = Math.round(end * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+    jingle();
+    if (!reduce) setTimeout(confetti, 4300);
   }
   function confetti() {
     const c = document.createElement('div'); c.className = 'conf';
     const cols = ['#f3c244', '#fbf7f0', '#2f9e5a', '#d6453d', '#d9822b'];
-    c.innerHTML = Array.from({length: 120}, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.floor(Math.random() * 5)]};animation-delay:${Math.random() * 1.5}s"></i>`).join('');
+    c.innerHTML = Array.from({length: 140}, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.floor(Math.random() * 5)]};animation-delay:${Math.random() * 1.5}s"></i>`).join('');
     document.body.appendChild(c); setTimeout(() => c.remove(), 5500);
   }
 
@@ -446,7 +513,7 @@ function startHost() {
     // Quiz
     else if (d.tv !== undefined) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; if (+d.tv === q[2]) { S.teams[S.quiz.turn % 2].b++; beep(990, .2); } else beep(200, .3); }
     else if (d.qrev) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; for (const [id, a] of Object.entries(S.quiz.ans)) if (a === q[2] && S.P[id]) S.P[id].s++; beep(990, .2); }
-    else if (d.qnext) { S.quiz.i++; S.quiz.rev = false; S.quiz.ans = {}; S.quiz.turn++; }
+    else if (d.qnext) { S.quiz.i++; S.quiz.rev = false; S.quiz.ans = {}; S.quiz.turn++; if (S.quiz.i >= S.quiz.ord.length) celebrate('Fin du quiz'); }
     else if (d.qrestart) { S.quiz = {ord: pickQuiz(), i: 0, rev: false, ans: {}, turn: 0}; }
     // Escape
     else if (d.estart) { S.esc = newEsc(); S.esc.on = true; S.esc.start = Date.now(); S.esc.T.forEach(T => T.since = S.esc.start); }
@@ -459,13 +526,13 @@ function startHost() {
       phReveal();
     }
     else if (d.pnext === 'm') { S.ph.phase = 'm'; }
-    else if (d.pnext === 'next') { S.ph.i++; S.ph.phase = 'y'; S.ph.ans = {}; S.ph.tv = [{}, {}]; }
+    else if (d.pnext === 'next') { S.ph.i++; S.ph.phase = 'y'; S.ph.ans = {}; S.ph.tv = [{}, {}]; if (S.ph.i >= S.ph.ord.length) celebrate('Fin du jeu des photos'); }
     else if (d.pstop) { S.ph = newPh(); }
     else if (d.pdel) { const id = d.pdel; S.photos = S.photos.filter(p => p.id !== id); pdb.del(id); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
     // Classement
-    else if (d.conf) { confetti(); beep(660, .1); setTimeout(() => beep(880, .1), 120); setTimeout(() => beep(1320, .3), 240); return; }
+    else if (d.fx) { celebrate(d.fx); }
+    else if (d.fxclose) { S.fx = null; const o = $('#fx'); if (o) o.remove(); }
     else return;
-    if (d.v === 'final') setTimeout(confetti, 300);
     save(); render();
   });
   app.addEventListener('submit', ev => {
@@ -473,8 +540,7 @@ function startHost() {
     const f = ev.target;
     if (f.id === 'addp') {
       const n = $('#addn').value.trim().slice(0, 20); if (!n) return;
-      const t = +(ev.submitter && ev.submitter.dataset.addt || 0);
-      S.P['tv' + rid(5)] = {n, t, s: 0, on: false}; $('#addn').value = '';
+      S.P['tv' + rid(5)] = {n, t: autoTeam(), s: 0, on: false}; $('#addn').value = '';
     } else if (f.dataset.ecode !== undefined) {
       const t = +f.dataset.ecode, i = $('#ec' + t);
       if (tryCode(t, i.value)) i.value = '';
@@ -495,6 +561,7 @@ function startHost() {
 
   // ---------- Démarrage ----------
   shell();
+  S.fx = null;
   connectRoom();
   save(); render();
 }
@@ -506,7 +573,7 @@ function startPhone(code) {
   const pid = store.get('noel-pid', null) || ('p' + rid(10));
   store.set('noel-pid', pid);
   let me = store.get('noel-me-' + code, null);
-  let screen = null, team = me ? me.team : 0, hintAt = 0, hintKey = '', yGuess = null;
+  let screen = null, hintAt = 0, hintKey = '', yGuess = null;
   if (!db) {
     app.innerHTML = `<div class="phone"><div class="card"><h1 class="fest" style="color:var(--bg)">Oups</h1><p class="mid">La connexion au jeu n'est pas configurée. Préviens l'organisateur (fichier config.js).</p></div></div>`;
     return;
@@ -516,11 +583,10 @@ function startPhone(code) {
 
   function join() {
     const ref = room.child('players/' + pid);
-    ref.set({name: me.name, team: me.team, online: true});
+    ref.update({name: me.name, online: true});
     ref.child('online').onDisconnect().set(false);
     db.ref('.info/connected').on('value', s => { if (s.val() === true) { ref.child('online').set(true); ref.child('online').onDisconnect().set(false); } });
     room.child('screens/' + pid).on('value', s => { screen = s.val(); draw(); });
-    room.child('players/' + pid + '/team').on('value', s => { if (s.val() === 0 || s.val() === 1) { me.team = s.val(); store.set('noel-me-' + code, me); } });
   }
 
   function form() {
@@ -529,18 +595,13 @@ function startPhone(code) {
       <form class="card" id="jf">
         <label for="nm" class="mid"><b>Ton prénom</b></label>
         <input id="nm" maxlength="20" autocomplete="given-name" required style="margin-top:8px" value="${esc(me ? me.name : '')}">
-        <p class="mid" style="margin:18px 0 0"><b>Ton équipe</b></p>
-        <div class="pick">
-          <button type="button" data-t="0" style="background:var(--t0)" class="${team === 0 ? 'sel' : ''}">Rennes</button>
-          <button type="button" data-t="1" style="background:var(--t1)" class="${team === 1 ? 'sel' : ''}">Lutins</button>
-        </div>
+        <p class="muted">Ton équipe sera choisie automatiquement.</p>
         <button type="submit" style="width:100%">C'est parti !</button>
       </form></div>`;
-    app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { team = +b.dataset.t; app.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('sel', x === b)); });
     $('#jf').onsubmit = e => {
       e.preventDefault();
       const name = $('#nm').value.trim().slice(0, 20); if (!name) return;
-      me = {name, team}; store.set('noel-me-' + code, me);
+      me = {name}; store.set('noel-me-' + code, me);
       app.innerHTML = `<div class="phone"><div class="card"><p class="mid">Connexion…</p></div></div>`;
       join();
     };
@@ -583,6 +644,12 @@ function startPhone(code) {
           <div class="row" style="justify-content:center;flex-wrap:nowrap"><button class="alt" data-yd="-1" style="font-size:28px;width:64px" aria-label="Année précédente">−</button><span class="big" id="yv" style="min-width:4ch">${yGuess}</span><button class="alt" data-yd="1" style="font-size:28px;width:64px" aria-label="Année suivante">+</button></div>
           <input type="range" id="yr" min="${lo}" max="${hi}" value="${yGuess}" style="margin:18px 0;padding:0;border:0" aria-label="Année">
           <button id="ys" style="width:100%">Valider ${yGuess}</button></div>`;
+    } else if (s.s === 'rank') {
+      const medal = ['', 'Or', 'Argent', 'Bronze'][s.r] || '';
+      body = `<div class="card" style="text-align:center"><span class="tag">${esc(s.title)}</span>
+        <p class="mid" style="margin-bottom:0">Ta place</p><p class="timer" style="margin:4px 0">${s.r === 1 ? '1er' : s.r + 'e'}</p>
+        <p class="mid" style="margin-top:0">sur ${s.of} joueurs · <b>${s.sc} pt${Math.abs(s.sc) > 1 ? 's' : ''}</b>${medal ? `<br><span class="tag">Médaille ${medal}</span>` : ''}</p>
+        <p class="mid">${esc(s.team)}</p><p class="muted">Regarde la télé !</p></div>`;
     } else if (s.s === 'pm') {
       body = `<div class="card" style="text-align:center"><span class="tag">Photo ${s.n} / ${s.tot}</span><p class="mid">C'était en <b>${s.y}</b>. <b>Quel mois ?</b></p>
         ${s.mine ? `<p class="mid okc">Réponse envoyée : ${MOIS[s.mine - 1]}</p>` : ''}
@@ -591,7 +658,7 @@ function startPhone(code) {
       body = `<div class="card"><p class="mid">${esc(s.msg)}</p></div>`;
     }
     const keep = $('#cv') ? $('#cv').value : '';
-    app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom ou d'équipe</button></p></div>`;
+    app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p></div>`;
     if ($('#cv')) $('#cv').value = keep;
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cv').value.trim(); if (v) { send({a: 'code', v: v.slice(0, 30)}); $('#cv').value = ''; } };
