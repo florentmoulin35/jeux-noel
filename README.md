@@ -2,7 +2,7 @@
 
 Une page de jeux pour la famille, affichée sur la télé (PC portable en HDMI). Chaque joueur scanne un QR code et joue sur son téléphone, sans compte ni application.
 
-**3 jeux** : Quiz de Noël (20 questions tirées parmi 30) · Escape game « Le Grinch a volé la hotte » en 10 coffres (indice disponible au bout de 20 secondes) · Photos de famille : trouver l'année puis le mois. Puis un classement final avec podium.
+**3 jeux** : Quiz de Noël (20 questions tirées parmi 30) · Escape game « Le Grinch a volé la hotte » en 10 coffres (indice disponible au bout de 30 secondes) · Photos de famille : trouver l'année puis le mois. Puis un classement final avec podium.
 
 Sans configuration, la page marche déjà en **mode télé** (on joue à la souris, les points se donnent avec les boutons + et −). Pour les téléphones, il faut Firebase (gratuit, 10 minutes, une seule fois).
 
@@ -35,7 +35,7 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 3. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer. Un joueur sans téléphone peut être ajouté à la main.
 4. Les jeux ne démarrent que quand l'administrateur clique sur leur bouton de lancement :
    - **Quiz** : 15 secondes par question, chrono visible sur la télé et sur les téléphones. La télé montre en direct qui a répondu (✓) et qui n'a pas encore répondu (…). La réponse s'affiche à la fin des 15 s, ou dès que tout le monde a répondu. L'administrateur passe à la question suivante.
-   - **Escape game** : pas de chrono. Le bouton indice s'active 20 s après l'arrivée sur un coffre.
+   - **Escape game** : pas de chrono. Le bouton indice s'active 30 s après l'arrivée sur un coffre.
    - **Photos** : 30 secondes par photo pour choisir l'année et le mois, puis plus aucune réponse n'est acceptée. La date s'affiche dès la fin du chrono, ou dès que tout le monde a répondu. La photo reste affichée : l'administrateur passe à la suivante quand il veut.
 5. À la fin de chaque jeu, l'administrateur lance le **classement provisoire** : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
 6. Après le récap du 3e jeu, le bouton **Place à la grande révélation finale** lance le grand final (environ 30 secondes, avec le son) : traîneau du Père Noël, aurore boréale, joueurs révélés du dernier au 4e, roulements de tambour, podium, feux d'artifice, puis l'équipe gagnante. Pendant le suspense, les téléphones cachent les scores. Elle se relance depuis l'onglet **Classement final**.
