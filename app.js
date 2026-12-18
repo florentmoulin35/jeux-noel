@@ -365,7 +365,7 @@ function startHost() {
   function shell() {
     app.innerHTML = `
       <header class="top">
-        <h1>Soirée jeux de Noël</h1>
+        <h1>Jeux de Noël chez les MOULIN</h1>
         <div id="scores" class="row"></div>
         <div class="row" style="gap:8px">
           <button class="ghost" data-adm="1" aria-expanded="${admOpen}">Corrections</button>
