@@ -458,7 +458,13 @@ function startHost() {
   }
 
   // Pastilles « a répondu / attend » pour l'administrateur
-  const status = (ans, done) => `<div class="players">${online().map(([id, p]) => { const ok = ans[id] !== undefined; return `<span class="pl ${ok ? 'yes' : 'wait'}"><span class="dot d${p.t}"></span>${esc(p.n)} ${ok ? '✓' : done ? '✗' : '…'}</span>`; }).join('')}</div>`;
+  const status = (ans, done) => {
+    const L = online(), yes = L.filter(([id]) => ans[id] !== undefined), no = L.filter(([id]) => ans[id] === undefined);
+    const chip = ([, p]) => `<span class="pl">${esc(p.n)}</span>`;
+    return `<div class="ans2">
+      <div class="acol ayes"><h4>✓ A répondu <b>${yes.length}</b></h4><div class="players">${yes.map(chip).join('') || '<span class="muted">Personne</span>'}</div></div>
+      <div class="acol ano"><h4>${done ? '✗ Pas de réponse' : '… Pas encore répondu'} <b>${no.length}</b></h4><div class="players">${no.map(chip).join('') || '<span class="muted">Tout le monde a répondu !</span>'}</div></div></div>`;
+  };
   function vQuiz() {
     const Q = S.quiz, q = QUIZ[Q.ord[Q.i]];
     if (Q.i < 0) return `<section class="card"><h2 class="big">Quiz de Noël</h2>
@@ -479,7 +485,7 @@ function startHost() {
         ${Q.rev ? '' : `<span class="chrono" id="qt" style="margin-left:auto">${Math.max(0, Math.ceil((Q.end - Date.now()) / 1000))}</span>`}</div>
       <p class="big" style="margin:18px 0 0">${esc(q[0])}</p>
       <div class="opts">${opts}</div>
-      ${n ? `<p class="muted" style="margin:18px 0 0">${Q.rev ? 'Réponses' : 'Qui a répondu'}</p>${status(Q.ans, Q.rev)}` : ''}
+      ${n ? status(Q.ans, Q.rev) : ''}
       <div class="row" style="margin-top:20px">
         ${Q.rev ? `<button data-qnext="1">${Q.i + 1 < Q.ord.length ? 'Question suivante' : 'Terminer le quiz'}</button>` : `<button class="alt" data-qrev="1">Révéler maintenant</button>${n ? '' : `<span class="mid">Sans téléphones : cliquez sur la réponse de l'équipe.</span>`}`}
       </div></section>`;
@@ -600,8 +606,8 @@ function startHost() {
         <h2 class="fest fxt">${esc(title)}</h2><p class="fxsub">Classement provisoire</p>
         <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>VS</em>')}</div>
         <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : 'L\u2019équipe ' + esc(S.teams[wt].n) + ' mène la danse !'}</p>
-        ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
-        ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>` : ''}
+        ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxtm" style="--c:var(--t${top[i].t})">${esc(S.teams[top[i].t].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
+        ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}<small class="fxtm" style="--c:var(--t${x.t})">${esc(S.teams[x.t].n)}</small></span>`).join('')}</div>` : ''}
         <div class="fxbtn row" style="justify-content:center">${allDone ? '<button data-grand="1" class="fxgo">Place à la grande révélation finale</button><button data-fxclose="1" class="alt">Plus tard</button>' : '<button data-fxclose="1">Continuer</button>'}</div>
       </div>`;
     document.body.appendChild(o);
@@ -656,8 +662,8 @@ function startHost() {
       <div class="fxin">
         <h2 class="fest grt">La grande révélation</h2>
         <p class="fxsub grs">Après 3 jeux, voici le classement final…</p>
-        <div class="grrest">${rest.map(x => `<span class="gs"><b>${x.r}e</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>
-        <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
+        <div class="grrest">${rest.map(x => `<span class="gs"><b>${x.r}e</b> ${esc(x.n)} · ${x.s}<small class="fxtm" style="--c:var(--t${x.t})">${esc(S.teams[x.t].n)}</small></span>`).join('')}</div>
+        <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxtm" style="--c:var(--t${top[i].t})">${esc(S.teams[top[i].t].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
         <p class="grchamp gs" data-k="champ">${top[0] ? (top.filter(x => x.r === 1).map(x => esc(x.n)).join(' et ')) + (top.filter(x => x.r === 1).length > 1 ? ' : champions de Noël !' : ' : champion de Noël !') : ''}</p>
         <div class="grteams gs" data-k="teams"><p class="fxsub">Et l'équipe gagnante est…</p>
           <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>VS</em>')}</div></div>
