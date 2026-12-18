@@ -112,7 +112,7 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 .fxp{width:min(260px,30vw);display:flex;flex-direction:column;align-items:center;animation:rise .8s var(--d) both}
 .fxn{font-weight:900;font-size:clamp(20px,2.4vw,40px);overflow-wrap:anywhere}
 .fxs{font-size:clamp(16px,1.5vw,24px);opacity:.85;margin-bottom:8px}
-.fxstep{width:100%;border-radius:16px 16px 0 0;display:grid;place-items:start center;padding-top:12px;font-weight:900;line-height:1;font-size:clamp(36px,4.2vw,70px);color:#2a1a12}
+.fxstep{width:100%;border-radius:16px 16px 0 0;display:grid;place-items:start center;padding-top:12px;font-weight:900;line-height:1;min-height:1.7em;font-size:clamp(36px,4.2vw,70px);color:#2a1a12}
 .p1 .fxstep{height:clamp(160px,23vh,250px);background:linear-gradient(#ffe38a,#e0a800);box-shadow:0 0 50px #f3c244aa}
 .p2 .fxstep{height:clamp(130px,18vh,200px);background:linear-gradient(#f4f4f4,#b9bec6)}
 .p3 .fxstep{height:clamp(105px,14vh,160px);background:linear-gradient(#f0b27a,#b06a2c)}
@@ -190,12 +190,12 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261218225518';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
+window.NOEL_V='20261218225619';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script>window.FIREBASE_CONFIG = null; window.NOEL_DEMO = true;</script>
-<script src="data.js?v=20261218225518"></script>
-<script src="app.js?v=20261218225518"></script>
+<script src="data.js?v=20261218225619"></script>
+<script src="app.js?v=20261218225619"></script>
 </body>
 </html>
