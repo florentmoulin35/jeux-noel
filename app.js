@@ -276,6 +276,9 @@ function startHost() {
   const sumT = t => members(t).reduce((a, p) => a + p.s, 0);
   const bonusT = t => { const n = members(t).length, o = members(1 - t).length; return n && n < o ? Math.round(sumT(t) / n) * (o - n) : 0; };
   const tot = t => S.teams[t].b + sumT(t) + bonusT(t);
+  // Nom long des équipes (générique et classements) : « Les Rennes », « Les Lutins ».
+  const TL = t => { const n = S.teams[t].n; return /^(rennes|lutins)$/i.test(n) ? 'Les ' + n : n; };
+  const TLES = t => /^les /i.test(TL(t));
   // Nouvelle recrue : dans l'équipe qui a le moins de joueurs (au hasard en cas d'égalité).
   const autoTeam = () => { const a = members(0).length, b = members(1).length; return a === b ? Math.floor(Math.random() * 2) : a < b ? 0 : 1; };
   const pls = t => Object.entries(S.P).filter(([, p]) => t === undefined || p.t === t);
@@ -734,7 +737,7 @@ function startHost() {
     return `${DEMO ? '<p class="mid" style="margin:0 0 16px">Démo avec 8 joueurs fictifs : lancez le classement provisoire (fin d\u2019un jeu) ou la grande révélation finale (après les 3 jeux). Montez le son.</p>' : ''}<div class="grid2">
       <section class="card">
         <h2 class="big">Classement des équipes</h2>
-        ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(S.teams[t].n)}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
+        ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(TL(t))}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
         <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(S.teams[t].n) + ' reçoit +' + bonusT(t) + ' pour le joueur manquant').join(', ')}` : ''}.</p>
         <div class="row" style="margin-top:12px"><button data-grand="1">Grande révélation finale</button><button class="alt" data-fx="Point d\u2019étape">Classement provisoire</button></div>
         <p class="muted">Jeux terminés : ${['quiz', 'esc', 'photos'].filter(k => (S.done || {})[k]).length} sur 3.</p>
@@ -765,8 +768,8 @@ function startHost() {
     o.innerHTML = `<div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>
       <div class="fxin">
         <h2 class="fest fxt">${esc(title)}</h2><p class="fxsub">Classement provisoire</p>
-        <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>VS</em>')}</div>
-        <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : 'L\u2019équipe ' + esc(S.teams[wt].n) + ' mène la danse !'}</p>
+        <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(TL(t))}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>VS</em>')}</div>
+        <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : (TLES(wt) ? esc(TL(wt)) + ' mènent la danse !' : 'L\u2019équipe ' + esc(TL(wt)) + ' mène la danse !')}</p>
         ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxtm" style="--c:var(--t${top[i].t})">${esc(S.teams[top[i].t].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
         ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}<small class="fxtm" style="--c:var(--t${x.t})">${esc(S.teams[x.t].n)}</small></span>`).join('')}</div>` : ''}
         <div class="fxbtn row" style="justify-content:center">${allDone ? '<button data-grand="1" class="fxgo">Place à la grande révélation finale</button><button data-fxclose="1" class="alt">Plus tard</button>' : '<button data-fxclose="1">Continuer</button>'}</div>
@@ -861,17 +864,17 @@ function startHost() {
     o.innerHTML = `<div class="aurora"><span></span><span></span><span></span></div><div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div><div class="fwl"></div>
       <button class="genskip" data-genskip="1">Passer ⏭</button>
       <div class="sc" data-s="once"><p class="gl1">Il était une fois…</p><p class="gl2">une famille, un soir de Noël</p></div>
-      <div class="sc" data-s="title"><div class="fmbig">FM</div><h2 class="gbig">${esc(FA.titre || 'Noël')}</h2><p class="gyear">${esc(FA.annee || '')}</p><p class="gl2">Jeux de Noël chez les MOULIN</p></div>
+      <div class="sc" data-s="title"><h2 class="gbig">${esc(FA.titre || 'Noël')}</h2><p class="gyear">${esc(FA.annee || '')}</p></div>
       <div class="sc" data-s="names"><p class="gl1" style="margin-bottom:3vh">Autour de la table, ils sont ${names.length}…</p>
         <div class="tags">${names.map((n, i) => `<span class="tag2" data-n="${i}" style="--r:${(i % 2 ? 1 : -1) * (2 + (i * 7) % 5)}deg">${esc(n)}</span>`).join('')}</div>
         <p class="gl2 late" data-k="garland">${names.length} cœurs, deux équipes, une seule famille.</p></div>
       <div class="sc" data-s="kids"><p class="gl1">Et puis il y a les plus petits lutins de la famille…</p>
-        <div class="kids">${kids.map((k, i) => `<div class="kid" data-kid="${i}"><span class="kstar">⭐</span><b>${esc(k.nom)}</b><small>${esc(k.age)}</small></div>`).join('')}</div>
-        <p class="gl2 late" data-k="kidsline">Trop petits pour jouer… mais déjà les plus belles étoiles de ce Noël ✨</p></div>
+        <div class="kids">${kids.map((k, i) => `<div class="kid" data-kid="${i}"><span class="kstar">⭐</span><b>${esc(k.nom || k)}</b></div>`).join('')}</div>
+        <p class="gl2 late" data-k="kidsline">Trop petits pour jouer… et cette année, une nouvelle étoile a rejoint la famille pour son premier Noël ✨</p></div>
       <div class="sc" data-s="games"><p class="gl1">Ce soir, trois épreuves vous attendent</p>
         <div class="gcards">${games.map(([ic, ep, ti, tx], i) => `<div class="gcard" data-g="${i}"><span class="gic">${ic}</span><small>${ep}</small><b>${ti}</b><p>${esc(tx)}</p></div>`).join('')}</div></div>
       <div class="sc" data-s="teams"><p class="gl1">Deux équipes. Une seule couronne.</p>
-        <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" style="--c:var(--t${t})"><span style="font-size:clamp(28px,3.4vw,54px)">${esc(S.teams[t].n)}</span></div>`).join('<em>VS</em>')}</div>
+        <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" style="--c:var(--t${t})"><span style="font-size:clamp(28px,3.4vw,54px)">${esc(TL(t))}</span></div>`).join('<em>VS</em>')}</div>
         <p class="gl2">Scanne le QR code, tape ton prénom… et que les meilleurs gagnent !</p></div>
       <div class="sc" data-s="end"><h2 class="gbig" style="font-size:clamp(46px,7.5vw,120px)">Que la magie de Noël commence !</h2>
         <p class="gl2">${esc((FA.titre || 'Noël') + ' ' + (FA.annee || ''))}</p>
@@ -937,8 +940,8 @@ function startHost() {
         <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxtm" style="--c:var(--t${top[i].t})">${esc(S.teams[top[i].t].n)}</span><span class="ttl">${esc(TT[top[i].id] || '')}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
         <p class="grchamp gs" data-k="champ">${top[0] ? (top.filter(x => x.r === 1).map(x => esc(x.n)).join(' et ')) + (top.filter(x => x.r === 1).length > 1 ? ' remportent Noël !' : ' remporte Noël !') : ''}</p>
         <div class="grteams gs" data-k="teams"><p class="fxsub">Et l'équipe gagnante est…</p>
-          <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>VS</em>')}</div></div>
-        <p class="grwin gs" data-k="win">${wt < 0 ? 'Égalité parfaite ! Tout le monde a gagné Noël !' : 'Victoire de l\u2019équipe ' + esc(S.teams[wt].n) + ' !'}</p>
+          <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(TL(t))}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>VS</em>')}</div></div>
+        <p class="grwin gs" data-k="win">${wt < 0 ? 'Égalité parfaite ! Tout le monde a gagné Noël !' : (TLES(wt) ? 'Victoire pour ' + esc(TL(wt)) + ' !' : 'Victoire de l\u2019équipe ' + esc(TL(wt)) + ' !')}</p>
         <div class="fxbtn row gs" data-k="end" style="justify-content:center"><button data-grclose="1">Joyeux Noël !</button><button class="alt" data-grre="1">Rejouer la révélation</button></div>
       </div>`;
     document.body.appendChild(o); fitOverlay(o);
@@ -1135,16 +1138,10 @@ function startHost() {
   });
 
   // ---------- Démarrage ----------
-  // Écran d'ouverture signé (4 secondes, un clic le fait disparaître).
-  const splash = document.createElement('div'); splash.className = 'splash'; splash.setAttribute('role', 'presentation');
-  splash.innerHTML = `<div><div class="fmbig" aria-hidden="true">FM</div><h1>Jeux de Noël chez les MOULIN</h1><p><b>Noël Moulin 2026</b></p><small>Quiz · Escape game · Photos de famille</small></div>`;
-  splash.addEventListener('click', () => splash.remove());
-  splash.addEventListener('animationend', e => { if (e.target === splash) splash.remove(); });
   shell();
   S.fx = null;
   connectRoom();
   save(); render();
-  document.body.appendChild(splash);
   if (!DEMO) {
     document.body.appendChild(lockUi);
     const h = store.get(ADM, null);

@@ -66,8 +66,8 @@ window.ENIGMES = [
 
 // Générique d'ouverture : la famille (dans l'ordre d'apparition) et les tout-petits.
 window.FAMILLE = {
-  titre: "Noël Moulin",
+  titre: "Le Noël des Moulin",
   annee: "2026",
   joueurs: ["Christine", "Franck", "Amandine", "Guillaume", "Florent", "Elise", "Romane", "Lou"],
-  petits: [{ nom: "Louis", age: "4 ans" }, { nom: "Albane", age: "1 mois" }]
+  petits: ["Louis", "Albane"]
 };
