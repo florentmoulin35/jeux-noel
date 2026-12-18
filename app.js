@@ -8,6 +8,7 @@ const rid = n => Array.from({length: n}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MOIS3 = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 const HINT_MS = (window.INDICE_DELAI || 20) * 1000;
+const LOCK_MS = (window.BLOCAGE_ERREUR ?? 10) * 1000; // blocage de l'escape game après un mauvais code
 const PH_NB = window.PHOTOS_NB || 20;
 const QUIZ_MS = (window.QUIZ_CHRONO || 15) * 1000, PH_MS = (window.PHOTO_CHRONO || 30) * 1000;
 const store = {
@@ -255,7 +256,7 @@ function startHost() {
         if (!e.on) return att('Escape game : attendez le signal de départ sur la télé.');
         if (T.st >= ENIGMES.length) return att('Bravo, votre équipe a ouvert les ' + ENIGMES.length + ' coffres ! Place ' + (e.rank.indexOf(p.t) + 1) + '.');
         const g = ENIGMES[T.st];
-        return {s: 'esc', k: T.st, tot: ENIGMES.length, titre: g.titre, texte: g.texte, indice: T.hint ? g.indice : '', hs: T.since, hw: Math.max(0, HINT_MS - (Date.now() - T.since)), err: T.err, hdr};
+        return {s: 'esc', k: T.st, tot: ENIGMES.length, titre: g.titre, texte: g.texte, indice: T.hint ? g.indice : '', hs: T.since, hw: Math.max(0, HINT_MS - (Date.now() - T.since)), err: T.err, ls: T.lock || 0, lw: Math.max(0, (T.lock || 0) - Date.now()), hdr};
       }
       case 'photos': {
         const ph = S.ph, cur = curPhoto(), a = ph.ans[id];
@@ -277,7 +278,7 @@ function startHost() {
     if (!room) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
-      const s = screens(), j = JSON.stringify(s, (k, v) => k === 'hw' || k === 'left' ? undefined : v);
+      const s = screens(), j = JSON.stringify(s, (k, v) => k === 'hw' || k === 'left' || k === 'lw' ? undefined : v);
       if (j !== lastPush) { lastPush = j; room.child('screens').set(s); }
     }, 120);
   }
@@ -301,9 +302,10 @@ function startHost() {
   function tryCode(t, v, pid) {
     const e = S.esc, T = e.T[t];
     if (!e.on || T.st >= ENIGMES.length) return false;
+    if (Date.now() < (T.lock || 0) - 300) return false; // équipe bloquée après un mauvais code
     const g = ENIGMES[T.st];
     if (g.rep.some(r => norm(r) === norm(v))) {
-      T.st++; T.hint = false; T.err = 0; T.since = Date.now(); beep(990, .2);
+      T.st++; T.hint = false; T.err = 0; T.lock = 0; T.since = Date.now(); beep(990, .2);
       // Chaque coffre : +1 pour chaque joueur de l'équipe, +1 de plus pour celui qui a trouvé le code.
       const mem = pls(t);
       if (mem.length) mem.forEach(([, p]) => p.s++); else S.teams[t].b += 4;
@@ -315,7 +317,7 @@ function startHost() {
       }
       return true;
     }
-    T.err++; beep(200, .25); return false;
+    T.err++; T.lock = Date.now() + LOCK_MS; beep(200, .25); return false;
   }
   function hint(t, pid) {
     const T = S.esc.T[t];
@@ -501,7 +503,7 @@ function startHost() {
         : `<p class="mid" style="margin-bottom:4px"><b>${esc(g.titre)}</b></p><p class="mid" style="margin-top:0">${esc(g.texte)}</p>
           ${T.hint ? `<p class="mid"><b>Indice :</b> ${esc(g.indice)}</p>` : ''}
           ${T.err ? `<p class="err">Mauvais code (${T.err} essai${T.err > 1 ? 's' : ''})</p>` : ''}
-          <form class="row" data-ecode="${t}"><input id="ec${t}" placeholder="Code du coffre" autocomplete="off" style="flex:1 1 160px"><button type="submit">Ouvrir</button>
+          <form class="row" data-ecode="${t}"><input id="ec${t}" placeholder="Code du coffre" autocomplete="off" style="flex:1 1 160px"><button type="submit" id="eb${t}">Ouvrir</button>
           ${T.hint ? '' : `<button type="button" class="alt" id="eh${t}" data-ehint="${t}" disabled>Indice</button>`}</form>`}
       </section>`;
     }).join('')}</div>
@@ -709,6 +711,8 @@ function startHost() {
     if (S.view === 'esc' && S.esc.on) for (const t of [0, 1]) {
       const T = S.esc.T[t], hb = document.getElementById('eh' + t);
       if (hb) { const left = Math.ceil((HINT_MS - (Date.now() - T.since)) / 1000); hb.disabled = left > 0; hb.textContent = left > 0 ? `Indice dans ${left} s` : 'Indice (−1 point)'; }
+      const eb = document.getElementById('eb' + t);
+      if (eb) { const lk = Math.ceil(((T.lock || 0) - Date.now()) / 1000); eb.disabled = lk > 0; eb.textContent = lk > 0 ? `Bloqué ${lk} s` : 'Ouvrir'; }
     }
   }
   setInterval(tick, 250);
@@ -859,7 +863,7 @@ function startPhone(code) {
   const pid = store.get('noel-pid', null) || ('p' + rid(10));
   store.set('noel-pid', pid);
   let me = store.get('noel-me-' + code, null);
-  let screen = null, hintAt = 0, hintKey = '', yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
+  let screen = null, hintAt = 0, hintKey = '', lockAt = 0, lockKey = 0, yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
   if (!db) {
     app.innerHTML = `<div class="phone"><div class="card"><h1 class="fest" style="color:var(--bg)">Oups</h1><p class="mid">La connexion au jeu n'est pas configurée. Préviens l'organisateur (fichier config.js).</p></div></div>`;
     return;
@@ -903,6 +907,8 @@ function startPhone(code) {
   }
 
   function hintTick() {
+    const cb = $('#cb');
+    if (cb) { const lk = Math.ceil((lockAt - Date.now()) / 1000); cb.disabled = lk > 0; cb.textContent = lk > 0 ? `Mauvais code : attends ${lk} s` : 'Ouvrir le coffre'; }
     const hb = $('#hb'); if (!hb) return;
     const left = Math.ceil((hintAt - Date.now()) / 1000);
     hb.disabled = left > 0; hb.textContent = left > 0 ? `Indice disponible dans ${left} s` : 'Indice (coûte 1 point à l\u2019équipe)';
@@ -939,11 +945,12 @@ function startPhone(code) {
     } else if (s.s === 'esc') {
       const key = s.k + ':' + s.hs;
       if (key !== hintKey) { hintKey = key; hintAt = Date.now() + (s.hw || 0); }
+      if ((s.ls || 0) !== lockKey) { lockKey = s.ls || 0; lockAt = Date.now() + (s.lw || 0); }
       body = `<div class="card"><span class="tag">${esc(s.titre)}</span>
         <div class="track">${Array.from({length: s.tot}, (_, i) => `<span class="${i < s.k ? 'on' : ''}"></span>`).join('')}</div>
         <p class="mid">${esc(s.texte)}</p>${s.indice ? `<p class="mid"><b>Indice :</b> ${esc(s.indice)}</p>` : ''}
         ${s.err ? `<p class="err">Mauvais code (${s.err} essai${s.err > 1 ? 's' : ''})</p>` : ''}
-        <form id="cf"><input id="cv" placeholder="Code du coffre" autocomplete="off" autocapitalize="characters"><button type="submit" style="width:100%;margin-top:10px">Ouvrir le coffre</button></form>
+        <form id="cf"><input id="cv" placeholder="Code du coffre" autocomplete="off" autocapitalize="characters"><button type="submit" id="cb" style="width:100%;margin-top:10px">Ouvrir le coffre</button></form>
         ${s.indice ? '' : `<button class="alt" id="hb" style="width:100%;margin-top:10px" disabled>Indice</button>`}</div>`;
     } else if (s.s === 'ph') {
       const [lo, hi] = s.r || [2000, 2026];
