@@ -215,6 +215,7 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 .gl2{font-size:clamp(18px,2.3vw,36px);margin:2.4vh 0 0;opacity:.95;text-shadow:0 2px 10px #000a}
 .sc.on .gl1{animation:rise 1.4s .2s both}.sc.on>.gl2:not(.late){animation:rise 1.4s 1.4s both}
 .gbig{font-family:'Mountains of Christmas',Georgia,serif;color:var(--gold);font-size:clamp(70px,12vw,190px);margin:0;line-height:1;text-shadow:0 0 50px #f3c24488,0 6px 0 #0007}
+.gen [data-s=title] .gbig{white-space:nowrap;font-size:clamp(54px,8.6vw,160px)}
 .sc.on .gbig{animation:gzoom 2.4s cubic-bezier(.2,1,.3,1) both}
 .gyear{font-weight:900;letter-spacing:.5em;padding-left:.5em;font-size:clamp(24px,3vw,46px);margin:.6vh 0 0;color:#fff}
 .sc.on .gyear{animation:rise 1.2s 1s both}
@@ -245,7 +246,7 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 .sc.on .fxteams em{animation:fmpop 1s 1.5s both;font-size:clamp(34px,4vw,64px)}
 .genskip{position:fixed;top:16px;right:16px;z-index:9;background:#0006;color:#fff;border:2px solid #fff6;font-size:15px;padding:8px 16px}
 .gen .row button{margin:0 8px}
-@keyframes gzoom{from{opacity:0;transform:scale(.6);letter-spacing:.2em;filter:blur(8px)}}
+@keyframes gzoom{from{opacity:0;transform:scale(.6);filter:blur(8px)}}
 @keyframes tagin{to{opacity:1;transform:translateY(0) rotate(var(--r)) scale(1)}}
 @keyframes glow{0%{box-shadow:0 10px 0 #0005,0 0 60px #f3c244}100%{box-shadow:0 10px 0 #0005,0 0 0 #f3c24400}}
 @keyframes kst{50%{transform:scale(1.12) rotate(8deg);filter:drop-shadow(0 0 40px #fff6b0)}}
@@ -257,12 +258,12 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261218233947';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
+window.NOEL_V='20261218234332';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="config.js?v=20261218233947"></script>
-<script src="data.js?v=20261218233947"></script>
-<script src="app.js?v=20261218233947"></script>
+<script src="config.js?v=20261218234332"></script>
+<script src="data.js?v=20261218234332"></script>
+<script src="app.js?v=20261218234332"></script>
 </body>
 </html>
