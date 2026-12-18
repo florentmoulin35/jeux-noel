@@ -43,7 +43,8 @@ Tout s'adapte à la taille de l'écran : aucune page ne demande de faire défile
 5. À la fin de chaque jeu, l'administrateur lance le **classement provisoire** (bouton en fin de jeu, ou onglet **Classement provisoire** à tout moment) : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
 6. L'onglet **Classement final** demande une confirmation avant de lancer la cinématique, pour éviter un lancement par erreur. Après le récap du 3e jeu, le bouton **Place à la grande révélation finale** lance le grand final (environ 30 secondes, avec le son) : traîneau du Père Noël, aurore boréale, joueurs révélés du dernier au 4e, roulements de tambour, podium, feux d'artifice, puis l'équipe gagnante. Pendant le suspense, les téléphones cachent les scores. Elle se relance depuis l'onglet **Classement final**.
 7. **Corrections** (bouton en haut) : retirer ou ajouter des points à un joueur, taper directement son score, le changer d'équipe (⇄), le retirer de la partie (2 clics), ou donner un bonus/malus à une équipe.
-8. **Nouvelle partie** remet les scores à zéro.
+8. **Nouvelle partie (scores à zéro)** garde les joueurs et remet les scores à zéro. Le bouton rouge **Nouvelle partie (remise totale à zéro)** supprime aussi tous les joueurs (2 clics) ; les photos sont gardées.
+9. Après chaque question du quiz et chaque photo, un petit message cite les prénoms (le plus rapide, une série de bonnes réponses, ceux qui dorment…). Au classement final, chaque joueur reçoit un titre selon ses exploits (As du quiz, Œil de lynx des photos, Briseur de coffres…).
 
 Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
 

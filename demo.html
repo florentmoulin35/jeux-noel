@@ -19,6 +19,11 @@ button{cursor:pointer;border:0;border-radius:14px;padding:12px 20px;min-height:4
 button.ghost{background:transparent;color:var(--snow);border:2px solid rgba(255,255,255,.45)}
 button.alt{background:var(--snow);color:var(--ink)}
 .card button.alt{background:#2a1a120f;border:2px solid #2a1a1226}
+.quip{margin:14px 0 0;padding:10px 16px;border-radius:14px;background:linear-gradient(90deg,#f3c24433,#f3c24411);border-left:6px solid var(--gold);font-weight:900;font-size:clamp(18px,1.8vw,30px);animation:quipin .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes quipin{from{opacity:0;transform:translateX(-30px) scale(.95)}to{opacity:1;transform:none}}
+.ttl{display:block;color:var(--gold);font-style:italic;font-weight:700;font-size:clamp(13px,1.2vw,20px);margin:2px 0 4px}
+.grrest .ttl{font-size:clamp(10px,.85vw,13px);margin:1px 0 0}
+button.danger{background:#d62839;color:#fff;border:2px solid #a51322}
 .card button.ghost,.drawer button.ghost{color:var(--ink);border-color:#2a1a1240}
 .drawer button.alt{background:#2a1a120f;border:2px solid #2a1a1226;color:var(--ink)}
 .drawer [data-rm][data-confirm]{background:var(--ko);color:#fff;border-color:var(--ko)}
@@ -207,12 +212,12 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261218230226';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
+window.NOEL_V='20261218230639';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script>window.FIREBASE_CONFIG = null; window.NOEL_DEMO = true;</script>
-<script src="data.js?v=20261218230226"></script>
-<script src="app.js?v=20261218230226"></script>
+<script src="data.js?v=20261218230639"></script>
+<script src="app.js?v=20261218230639"></script>
 </body>
 </html>
