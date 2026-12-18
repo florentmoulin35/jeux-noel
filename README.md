@@ -1,0 +1,42 @@
+# Soirée jeux de Noël
+
+Une page de jeux pour la famille, affichée sur la télé (PC portable en HDMI). Chaque joueur scanne un QR code et joue sur son téléphone, sans compte ni application.
+
+**5 jeux** : Quiz de Noël (30 questions) · Mimes, dessins et mots interdits · Roue des défis · Escape game « Le Grinch a volé la hotte » · Grand Prix final avec podium.
+
+Sans configuration, la page marche déjà en **mode télé** (on joue à la souris, les points se donnent avec les boutons + et −). Pour les téléphones, il faut Firebase (gratuit, 10 minutes, une seule fois).
+
+## Étape 1 · Créer la base Firebase (pour les téléphones)
+
+1. Va sur https://console.firebase.google.com et connecte-toi avec ton compte Google.
+2. **Créer un projet** → nom : `jeux-noel` → tu peux désactiver Google Analytics → Créer.
+3. Menu de gauche : **Créer** → **Realtime Database** → **Créer une base de données** → emplacement **Belgique (europe-west1)** → choisis **Démarrer en mode verrouillé** → Activer.
+4. Onglet **Règles** de la base : remplace tout par le contenu du fichier `database.rules.json` de ce dépôt, puis **Publier**.
+5. Retourne sur la page d'accueil du projet (roue crantée → **Paramètres du projet**) → en bas, **Vos applications** → icône **</>** (Web) → surnom `jeux` → **Enregistrer l'application** (pas besoin de Firebase Hosting).
+6. Firebase affiche un bloc `const firebaseConfig = { ... }`. Copie tout ce qu'il y a entre les accolades.
+7. Sur GitHub, ouvre le fichier `config.js` de ce dépôt → crayon (Modifier) → remplace `window.FIREBASE_CONFIG = null;` par :
+   ```js
+   window.FIREBASE_CONFIG = { ...ce que tu as copié... };
+   ```
+   Vérifie que la ligne `databaseURL` est bien là (sinon, copie l'adresse affichée en haut de l'onglet Données de la Realtime Database). Puis **Commit changes**.
+
+> La clé `apiKey` de Firebase n'est pas un secret : elle est faite pour être visible dans une page web. Les règles limitent l'accès au dossier des parties.
+
+## Étape 2 · Mettre la page en ligne avec GitHub Pages
+
+1. Dépôt → **Settings** → **General** → tout en bas **Change visibility** → **Public** (GitHub Pages gratuit demande un dépôt public).
+2. **Settings** → **Pages** → Source : **Deploy from a branch** → Branch : `main` / `(root)` → **Save**.
+3. Au bout d'une minute, l'adresse s'affiche : `https://<ton-pseudo>.github.io/<nom-du-depot>/`.
+
+## Le soir de Noël
+
+1. Branche le PC à la télé, ouvre l'adresse de la page dans Chrome, clique **Plein écran**.
+2. Onglet **Joueurs** : chacun scanne le QR code, tape son prénom et choisit Rennes ou Lutins. Un joueur sans téléphone peut être ajouté à la main.
+3. Passe d'un jeu à l'autre avec les onglets du haut. Les scores s'additionnent jusqu'au **Grand Prix final**.
+4. **Nouvelle partie** remet les scores à zéro et crée un nouveau code de salle.
+
+Conseils : un ado capitaine par équipe avec 3 adultes. Prévois de quoi dessiner (feuilles ou ardoise) pour les mimes en mode Dessin. Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
+
+## Personnaliser
+
+Toutes les questions, cartes, défis et énigmes sont dans `data.js` : modifie ou ajoute des lignes en gardant le même format.
