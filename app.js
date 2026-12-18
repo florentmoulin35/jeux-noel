@@ -15,6 +15,16 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+// Ajuste la taille d'un bloc pour qu'il tienne dans la hauteur disponible (pas de défilement sur la télé).
+function fitBox(el, avail, min = 0.45) {
+  if (!el) return;
+  el.style.zoom = '';
+  const fits = z => { el.style.zoom = z; return el.getBoundingClientRect().height <= avail + 1; };
+  if (fits(1)) { el.style.zoom = ''; return; }
+  let lo = min, hi = 1;
+  for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+  el.style.zoom = lo;
+}
 let audio = null;
 function beep(f = 660, d = 0.15) {
   try {
@@ -186,7 +196,7 @@ function startHost() {
       .forEach(([n, t, sc], i) => S.P['tvdemo' + i] = {n, t, s: sc, on: false});
   }
 
-  const VIEWS = [['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['final', 'Classement final']];
+  const VIEWS = [['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['prov', 'Classement provisoire'], ['final', 'Classement final']];
   // Score d'équipe = somme des scores individuels. Une équipe qui a moins de joueurs reçoit,
   // pour chaque joueur manquant, la moyenne (arrondie) des scores de ses propres joueurs.
   const members = t => Object.values(S.P).filter(p => p.t === t);
@@ -389,12 +399,29 @@ function startHost() {
     const main = $('#main');
     const keep = {}; main.querySelectorAll('input[id]:not([type=file]),select[id]').forEach(i => keep[i.id] = i.value);
     const focus = document.activeElement && document.activeElement.id;
-    main.innerHTML = ({accueil: vAccueil, quiz: vQuiz, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)();
+    main.innerHTML = '<div id="fit">' + ({accueil: vAccueil, quiz: vQuiz, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)() + '</div>';
     for (const [k, v] of Object.entries(keep)) { const i = document.getElementById(k); if (i && !i.dataset.fixed) i.value = v; }
     if (focus) { const f = document.getElementById(focus); if (f && /INPUT|SELECT/.test(f.tagName) && f.type !== 'file') f.focus(); }
     if (S.view === 'accueil') drawQR();
-    main.querySelectorAll('img[data-pid]').forEach(async im => { im.src = await photoUrl(im.dataset.pid); });
+    main.querySelectorAll('img[data-pid]').forEach(async im => { im.src = await photoUrl(im.dataset.pid); im.onload = fitMain; });
     tick();
+    fitMain();
+  }
+  // Tout l'écran télé tient sans défilement, sauf la préparation des photos (liste longue, hors de la vue des joueurs).
+  function fitMain() {
+    const main = $('#main'), f = $('#fit'); if (!main || !f) return;
+    const prep = S.view === 'photos' && phManage;
+    if (prep) { f.style.zoom = ''; return; }
+    const cs = getComputedStyle(main);
+    fitBox(f, innerHeight - main.getBoundingClientRect().top - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+  }
+  addEventListener('resize', () => { fitMain(); document.querySelectorAll('.fx').forEach(fitOverlay); });
+  function fitOverlay(o) {
+    const inner = o && o.querySelector('.fxin'); if (!inner) return;
+    const intro = o.classList.contains('intro'), still = o.classList.contains('still');
+    o.classList.remove('intro'); o.classList.add('still');
+    fitBox(inner, innerHeight);
+    if (intro) o.classList.add('intro'); if (!still) o.classList.remove('still');
   }
   const plChip = ([id, p]) => `<span class="pl ${p.on || id.startsWith('tv') ? '' : 'off'}"><span class="dot d${p.t}"></span>${esc(p.n)} <span class="muted">${p.s}</span></span>`;
 
@@ -516,11 +543,17 @@ function startHost() {
     <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game" data-fxk="esc">Afficher le classement provisoire</button><button class="alt" data-go="photos">Jeu suivant : photos</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
   }
 
+  let phManage = false; // liste des photos visible seulement après le code administrateur
   function vPhotos() {
     const ph = S.ph, cur = curPhoto(), list = S.photos;
     const ready = list.filter(p => p.y && p.m);
-    const setup = `<section class="card" style="margin-top:24px">
-      <h2 class="big">Vos photos (${list.length})</h2>
+    const nodate = list.length - ready.length;
+    const setup = !phManage ? `<section class="card" style="margin-top:24px">
+      <h2 class="big">Vos photos</h2>
+      <p class="mid"><b>${list.length}</b> photo${list.length > 1 ? 's' : ''} enregistrée${list.length > 1 ? 's' : ''} sur ce PC${nodate ? `, dont <b>${nodate}</b> sans date (non utilisée${nodate > 1 ? 's' : ''})` : ''}. Elles restent cachées pour ne rien dévoiler.</p>
+      <button class="alt" data-pman="1">Ajouter ou modifier les photos (code administrateur)</button>
+    </section>` : `<section class="card" style="margin-top:24px">
+      <div class="row" style="justify-content:space-between"><h2 class="big" style="margin:0">Vos photos (${list.length})</h2><button data-phide="1">Masquer les photos</button></div>
       <p class="mid">Choisissez des photos de famille sur ce PC (JPEG de préférence). La date est lue dans la photo ou dans le nom du fichier ; corrigez-la si besoin. Les photos restent sur ce PC, rien n'est envoyé en ligne.</p>
       <div class="row"><label for="phf" class="upl">Ajouter des photos</label><input type="file" id="phf" accept="image/*" multiple class="vh"><span class="muted" id="phmsg"></span></div>
       <div class="phl">${list.map(p => `<div class="phi ${p.y && p.m ? '' : 'warn'}">
@@ -529,6 +562,7 @@ function startHost() {
         <select data-pm="${p.id}" aria-label="Mois">${['<option value="">Mois</option>', ...MOIS.map((m, i) => `<option value="${i + 1}" ${p.m === i + 1 ? 'selected' : ''}>${m}</option>`)].join('')}</select>
         <button class="alt" data-pdel="${p.id}" style="min-height:40px;padding:0 12px" aria-label="Retirer la photo">✕</button></div></div>`).join('')}</div>
     </section>`;
+    if (ph.ord.length && cur) phManage = false;
     if (!ph.ord.length || !cur) return `<section class="card"><h2 class="big">Quand a été prise cette photo ?</h2>
       <p class="mid">Une photo de famille s'affiche sur la télé. Chacun a ${PH_MS / 1000} secondes pour donner l'année et le mois sur son téléphone ; la date s'affiche ensuite. Bonne année : 1 point. Bon mois : 1 point. Les deux justes : 3 points. Une partie compte ${PH_NB} photos tirées au sort parmi les vôtres : c'est le jeu décisif, jusqu'à ${PH_NB * 3} points.</p>${ready.length && ready.length < PH_NB ? `<p class="err">Il faut au moins ${PH_NB} photos datées pour une partie complète (vous en avez ${ready.length}).</p>` : ''}
       ${ph.ord.length && !cur ? `<p class="big okc">Partie terminée !</p><button data-fx="Fin du jeu des photos" data-fxk="photos" style="margin-bottom:12px">Afficher le classement provisoire</button>` : ''}
@@ -610,7 +644,7 @@ function startHost() {
         ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}<small class="fxtm" style="--c:var(--t${x.t})">${esc(S.teams[x.t].n)}</small></span>`).join('')}</div>` : ''}
         <div class="fxbtn row" style="justify-content:center">${allDone ? '<button data-grand="1" class="fxgo">Place à la grande révélation finale</button><button data-fxclose="1" class="alt">Plus tard</button>' : '<button data-fxclose="1">Continuer</button>'}</div>
       </div>`;
-    document.body.appendChild(o);
+    document.body.appendChild(o); fitOverlay(o);
     o.addEventListener('click', ev => { if (ev.target.closest('[data-grand]')) { o.remove(); grandReveal(); } });
     o.addEventListener('click', ev => { if (ev.target.closest('[data-fxclose]')) { S.fx = null; o.remove(); save(); render(); } });
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -633,6 +667,47 @@ function startHost() {
   }
   function drumroll(ms) { const end = Date.now() + ms; const go = () => { if (Date.now() > end || !$('#gr')) return; beep(110 + Math.random() * 30, .05); setTimeout(go, 70); }; go(); }
   let stopMusic = null;
+  // Redemande le code administrateur avant une action sensible (voir les photos).
+  function askAdmin(ok) {
+    if (DEMO || !store.get(ADM, null)) { ok(); return; }
+    const old = $('#cfm'); if (old) old.remove();
+    const m = document.createElement('div'); m.id = 'cfm'; m.className = 'modal';
+    m.innerHTML = `<form class="card" role="dialog" aria-modal="true" aria-labelledby="aat">
+      <h2 class="big" id="aat" style="margin-top:0">Code administrateur</h2>
+      <p class="mid">Les photos vont s'afficher à l'écran. Vérifiez que personne ne regarde la télé !</p>
+      <input type="password" id="aac" autocomplete="off" placeholder="Code" aria-label="Code administrateur">
+      <p class="err" id="aae" role="alert"></p>
+      <div class="row"><button type="submit">Voir les photos</button><button type="button" class="alt" data-cfno="1">Annuler</button></div></form>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.addEventListener('click', ev => { if (ev.target === m || ev.target.closest('[data-cfno]')) close(); });
+    m.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
+    m.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const h = await hashCode(m.querySelector('#aac').value);
+      if (h === store.get(ADM, null)) { close(); ok(); }
+      else { m.querySelector('#aae').textContent = 'Code incorrect.'; m.querySelector('#aac').value = ''; m.querySelector('#aac').focus(); }
+    });
+    setTimeout(() => m.querySelector('#aac').focus(), 30);
+  }
+  // Garde-fou : la grande révélation dévoile tout, on demande confirmation.
+  function confirmFinal() {
+    const old = $('#cfm'); if (old) old.remove();
+    const m = document.createElement('div'); m.id = 'cfm'; m.className = 'modal';
+    m.innerHTML = `<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="cft" aria-describedby="cfd">
+      <h2 class="big" id="cft" style="margin-top:0">⚠️ Lancer la grande révélation finale ?</h2>
+      <p class="mid" id="cfd">La cinématique (environ 30 secondes, avec musique) dévoile le classement final à toute la famille, sur la télé et sur les téléphones. À lancer seulement après les 3 jeux.</p>
+      <div class="row" style="margin-top:18px"><button data-cfgo="1" class="fxgo">Oui, lancer la révélation</button><button data-cfno="1" class="alt">Annuler</button></div></div>`;
+    document.body.appendChild(m);
+    const close = () => { m.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    m.addEventListener('click', ev => {
+      if (ev.target === m || ev.target.closest('[data-cfno]')) close();
+      else if (ev.target.closest('[data-cfgo]')) { close(); S.view = 'final'; save(); render(); grandReveal(); }
+    });
+    setTimeout(() => { const b = m.querySelector('[data-cfno]'); if (b) b.focus(); }, 30);
+  }
   function grandReveal() {
     const R = ranking(), top = R.slice(0, 3), rest = R.slice(3).reverse();
     const a = tot(0), b = tot(1), wt = a === b ? -1 : a > b ? 0 : 1;
@@ -670,7 +745,7 @@ function startHost() {
         <p class="grwin gs" data-k="win">${wt < 0 ? 'Égalité parfaite ! Tout le monde a gagné Noël !' : 'Victoire de l\u2019équipe ' + esc(S.teams[wt].n) + ' !'}</p>
         <div class="fxbtn row gs" data-k="end" style="justify-content:center"><button data-grclose="1">Joyeux Noël !</button><button class="alt" data-grre="1">Rejouer la révélation</button></div>
       </div>`;
-    document.body.appendChild(o);
+    document.body.appendChild(o); fitOverlay(o);
     o.addEventListener('click', ev => {
       if (ev.target.closest('[data-grclose]')) { if (stopMusic) stopMusic(); S.fx = null; o.remove(); save(); render(); }
       else if (ev.target.closest('[data-grre]')) grandReveal();
@@ -727,7 +802,10 @@ function startHost() {
   app.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.v) { S.view = d.v; }
+    if (d.v && d.v !== 'photos') phManage = false;
+    if (d.v === 'prov') { celebrate('Point d\u2019étape'); return; }
+    else if (d.v === 'final') { confirmFinal(); return; }
+    else if (d.v) { S.view = d.v; }
     else if (d.go) { S.view = d.go; }
     else if (d.sc) { const [t, n] = d.sc.split(':').map(Number); S.teams[t].b += n; }
     else if (d.adm) { admOpen = !admOpen; renderAdm(); return; }
@@ -753,14 +831,16 @@ function startHost() {
     else if (d.ehint) { hint(+d.ehint); }
     else if (d.ereset) { S.esc = newEsc(); }
     // Photos
-    else if (d.pstart) { S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)).slice(0, PH_NB); phStart(0); }
+    else if (d.pman) { askAdmin(() => { phManage = true; render(); }); return; }
+    else if (d.phide) { phManage = false; }
+    else if (d.pstart) { phManage = false; S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)).slice(0, PH_NB); phStart(0); }
     else if (d.preveal) { phReveal(); }
     else if (d.pnext) { if (S.ph.i + 1 < S.ph.ord.length) phStart(S.ph.i + 1); else { S.ph.i++; } }
     else if (d.pstop) { S.ph = newPh(); }
     else if (d.pdel) { const id = d.pdel; S.photos = S.photos.filter(p => p.id !== id); pdb.del(id); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
     // Classement
     else if (d.fx) { celebrate(d.fx, d.fxk); }
-    else if (d.grand) { grandReveal(); return; }
+    else if (d.grand) { confirmFinal(); return; }
     else if (d.fxclose) { S.fx = null; const o = $('#fx'); if (o) o.remove(); }
     else return;
     save(); render();
