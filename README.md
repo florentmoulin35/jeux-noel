@@ -31,10 +31,16 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 ## Le soir de Noël
 
 1. Branche le PC à la télé, ouvre l'adresse de la page dans Chrome, clique **Plein écran**.
-2. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer ; le bouton ⇄ change un joueur d'équipe. Un joueur sans téléphone peut être ajouté à la main.
-3. Passe d'un jeu à l'autre avec les onglets du haut. À la fin de chaque jeu, une animation annonce le **classement provisoire** : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
-4. Après le récap du 3e jeu, le bouton **Place à la grande révélation finale** lance le grand final (environ 30 secondes, avec le son) : traîneau du Père Noël, aurore boréale, joueurs révélés du dernier au 4e, roulements de tambour, podium, feux d'artifice, puis l'équipe gagnante. Pendant le suspense, les téléphones cachent les scores. Elle se relance depuis l'onglet **Classement final**.
-4. **Nouvelle partie** remet les scores à zéro et crée un nouveau code de salle.
+2. **Code administrateur.** À la première ouverture, la page demande de créer un code (4 caractères minimum). Seul ce code permet de lancer les jeux, les classements et de faire des corrections. Il est redemandé à chaque nouvel onglet. Le bouton **Verrouiller** bloque les commandes du PC (la télé reste affichée et les téléphones continuent de jouer). En cas d'oubli, **Code oublié ?** efface le code et la partie en cours.
+3. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer. Un joueur sans téléphone peut être ajouté à la main.
+4. Les jeux ne démarrent que quand l'administrateur clique sur leur bouton de lancement :
+   - **Quiz** : 15 secondes par question, chrono visible sur la télé et sur les téléphones. La télé montre en direct qui a répondu (✓) et qui n'a pas encore répondu (…). La réponse s'affiche à la fin des 15 s, ou dès que tout le monde a répondu. L'administrateur passe à la question suivante.
+   - **Escape game** : pas de chrono. Le bouton indice s'active 20 s après l'arrivée sur un coffre.
+   - **Photos** : 30 secondes par photo pour choisir l'année et le mois, puis plus aucune réponse n'est acceptée. La date s'affiche dès la fin du chrono, ou dès que tout le monde a répondu. La photo reste affichée : l'administrateur passe à la suivante quand il veut.
+5. À la fin de chaque jeu, l'administrateur lance le **classement provisoire** : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
+6. Après le récap du 3e jeu, le bouton **Place à la grande révélation finale** lance le grand final (environ 30 secondes, avec le son) : traîneau du Père Noël, aurore boréale, joueurs révélés du dernier au 4e, roulements de tambour, podium, feux d'artifice, puis l'équipe gagnante. Pendant le suspense, les téléphones cachent les scores. Elle se relance depuis l'onglet **Classement final**.
+7. **Corrections** (bouton en haut) : retirer ou ajouter des points à un joueur, taper directement son score, le changer d'équipe (⇄), le retirer de la partie (2 clics), ou donner un bonus/malus à une équipe.
+8. **Nouvelle partie** remet les scores à zéro.
 
 Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
 
@@ -54,4 +60,4 @@ Sur le PC qui sera branché à la télé, ouvre l'onglet **Photos de famille** �
 
 ## Personnaliser
 
-Les questions du quiz et les énigmes de l'escape game sont dans `data.js` (avec le nombre de questions `QUIZ_NB` et le délai avant l'indice `INDICE_DELAI`) : modifie ou ajoute des lignes en gardant le même format.
+Les questions du quiz et les énigmes de l'escape game sont dans `data.js` (avec le nombre de questions `QUIZ_NB` et le délai avant l'indice `INDICE_DELAI`, les chronos `QUIZ_CHRONO` et `PHOTO_CHRONO`) : modifie ou ajoute des lignes en gardant le même format.

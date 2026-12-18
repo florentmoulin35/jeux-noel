@@ -45,6 +45,9 @@ window.QUIZ = [
 // Escape game « Le Grinch a volé la hotte » : 10 coffres à ouvrir.
 // L'indice ne peut être demandé qu'après INDICE_DELAI secondes sur un coffre.
 window.INDICE_DELAI = 20;
+// Chronos (en secondes) : quiz par question, photos par photo.
+window.QUIZ_CHRONO = 15;
+window.PHOTO_CHRONO = 30;
 // Réponses comparées sans accents, sans espaces, sans majuscules.
 window.ENIGMES = [
   { titre: "Coffre 1 · Le traîneau", texte: "Le cadenas du traîneau s'ouvre avec un nombre : multipliez le nombre de rennes du Père Noël (Rudolph compris) par le nombre de Rois mages.", indice: "9 rennes, 3 Rois mages.", rep: ["27"] },

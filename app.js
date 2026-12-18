@@ -9,6 +9,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS3 = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 const HINT_MS = (window.INDICE_DELAI || 20) * 1000;
 const PH_NB = window.PHOTOS_NB || 20;
+const QUIZ_MS = (window.QUIZ_CHRONO || 15) * 1000, PH_MS = (window.PHOTO_CHRONO || 30) * 1000;
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -159,14 +160,15 @@ if (roomParam) startPhone(roomParam); else startHost();
 // =====================================================================
 function startHost() {
   const newEsc = () => ({on: false, start: 0, T: [0, 1].map(() => ({st: 0, h: 0, fin: 0, hint: false, err: 0, since: 0})), rank: []});
-  const newPh = () => ({ord: [], i: 0, phase: 'y', ans: {}, tv: [{}, {}]});
+  const newPh = () => ({ord: [], i: 0, phase: 'ask', ans: {}, tv: [{}, {}], end: 0});
+  const newQuiz = () => ({ord: pickQuiz(), i: -1, rev: false, ans: {}, turn: 0, end: 0});
   const fresh = () => ({
-    v: 2,
+    v: 3,
     code: rid(4),
     teams: [{n: 'Rennes', b: 0}, {n: 'Lutins', b: 0}],
     P: {},
     view: 'accueil',
-    quiz: {ord: pickQuiz(), i: 0, rev: false, ans: {}, turn: 0},
+    quiz: newQuiz(),
     esc: newEsc(),
     photos: [],
     ph: newPh(),
@@ -174,7 +176,7 @@ function startHost() {
     done: {}
   });
   let S = store.get('noel-host', null);
-  if (!S || S.v !== 2) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
+  if (!S || S.v !== 3) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
   // Page de démo (demo.html) : joueurs fictifs, rien n'est enregistré.
   const DEMO = !!window.NOEL_DEMO;
   if (DEMO) {
@@ -227,11 +229,8 @@ function startHost() {
     lastPush = '';
   }
   function screens() { const out = {}; for (const id of Object.keys(S.P)) if (!id.startsWith('tv')) out[id] = screenFor(id); return out; }
-  function phScore(g, p) {
-    // Année juste : 1 point. Mois juste : 1 point, ou 2 si l'année était juste aussi (3 points pour la photo).
-    const yOk = g.y !== undefined && g.y === p.y, mOk = g.m !== undefined && g.m === p.m;
-    return {ys: yOk ? 1 : 0, ms: mOk ? (yOk ? 2 : 1) : 0};
-  }
+  // Photos : bonne année 1 point, bon mois 1 point, les deux 3 points.
+  function phPts(g, p) { const yOk = g.y === p.y, mOk = g.m === p.m; return yOk && mOk ? 3 : (yOk ? 1 : 0) + (mOk ? 1 : 0); }
   function curPhoto() { const id = S.ph.ord[S.ph.i]; return S.photos.find(p => p.id === id) || null; }
   function yearRange() { const ys = S.photos.map(p => p.y).filter(Boolean); return ys.length ? [Math.min(...ys) - 3, Math.max(...ys) + 3] : [2000, 2026]; }
   function screenFor(id) {
@@ -244,10 +243,11 @@ function startHost() {
     }
     switch (S.view) {
       case 'quiz': {
-        const q = QUIZ[S.quiz.ord[S.quiz.i]];
+        const Q = S.quiz, q = QUIZ[Q.ord[Q.i]];
+        if (Q.i < 0) return att('Quiz de Noël : 20 questions, 15 secondes par question. Prépare-toi !');
         if (!q) return att('Le quiz est terminé ! Regarde la télé.');
-        if (!S.quiz.rev) return {s: 'quiz', n: S.quiz.i + 1, tot: S.quiz.ord.length, q: q[0], o: q[1], mine: S.quiz.ans[id] ?? -1, hdr};
-        const mine = S.quiz.ans[id];
+        if (!Q.rev) return {s: 'quiz', n: Q.i + 1, tot: Q.ord.length, q: q[0], o: q[1], mine: Q.ans[id] ?? -1, left: Math.max(0, Q.end - Date.now()), hdr};
+        const mine = Q.ans[id];
         return {s: 'quizr', ok: mine === q[2], none: mine === undefined, good: q[1][q[2]], hdr};
       }
       case 'esc': {
@@ -258,14 +258,12 @@ function startHost() {
         return {s: 'esc', k: T.st, tot: ENIGMES.length, titre: g.titre, texte: g.texte, indice: T.hint ? g.indice : '', hs: T.since, hw: Math.max(0, HINT_MS - (Date.now() - T.since)), err: T.err, hdr};
       }
       case 'photos': {
-        const ph = S.ph, cur = curPhoto(), a = ph.ans[id] || {};
+        const ph = S.ph, cur = curPhoto(), a = ph.ans[id];
         if (!cur) return att('Jeu des photos : regarde la télé.');
         const n = ph.i + 1, tt = ph.ord.length;
-        if (ph.phase === 'y') return {s: 'py', n, tot: tt, mine: a.y ?? null, r: yearRange(), hdr};
-        if (ph.phase === 'yr') { const sc = phScore(a, cur).ys; return att(`C'était en ${cur.y}. ` + (a.y === undefined ? 'Pas de réponse.' : sc ? 'Bonne année, +1 !' : `Tu avais dit ${a.y}.`)); }
-        if (ph.phase === 'm') return {s: 'pm', n, tot: tt, y: cur.y, mine: a.m ?? null, hdr};
-        const sc = phScore(a, cur).ms;
-        return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (a.m === undefined ? 'Pas de réponse.' : sc === 2 ? 'Année et mois justes : 3 points pour cette photo !' : sc ? 'Bon mois, +1 !' : `Tu avais dit ${MOIS[a.m - 1]}.`));
+        if (ph.phase === 'ask') return {s: 'ph', n, tot: tt, mine: a || null, r: yearRange(), left: Math.max(0, ph.end - Date.now()), hdr};
+        const sc = a ? phPts(a, cur) : 0;
+        return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (!a ? 'Pas de réponse.' : sc === 3 ? 'Année et mois justes : +3 !' : sc ? (a.y === cur.y ? 'Bonne année, +1 !' : 'Bon mois, +1 !') : `Tu avais dit ${MOIS[a.m - 1]} ${a.y}.`));
       }
       case 'final': {
         const me = ranking().find(x => x.id === id);
@@ -279,7 +277,7 @@ function startHost() {
     if (!room) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
-      const s = screens(), j = JSON.stringify(s, (k, v) => k === 'hw' ? undefined : v);
+      const s = screens(), j = JSON.stringify(s, (k, v) => k === 'hw' || k === 'left' ? undefined : v);
       if (j !== lastPush) { lastPush = j; room.child('screens').set(s); }
     }, 120);
   }
@@ -288,13 +286,13 @@ function startHost() {
   function act(m) {
     const id = m.pid, p = S.P[id];
     if (!p) return;
-    if (m.a === 'ans' && S.view === 'quiz' && !S.quiz.rev && Number.isInteger(m.i) && m.i >= 0 && m.i < 4) {
-      if (S.quiz.ans[id] === undefined) { S.quiz.ans[id] = m.i; beep(880, .08); }
+    if (m.a === 'ans' && S.view === 'quiz' && S.quiz.i >= 0 && !S.quiz.rev && Date.now() <= S.quiz.end + 800 && Number.isInteger(m.i) && m.i >= 0 && m.i < 4) {
+      if (S.quiz.ans[id] === undefined) { S.quiz.ans[id] = m.i; beep(880, .08); autoReveal(); }
     }
     if (m.a === 'code' && S.view === 'esc') tryCode(p.t, m.v, id);
     if (m.a === 'hint' && S.view === 'esc') hint(p.t, id);
-    if (m.a === 'py' && S.view === 'photos' && S.ph.phase === 'y' && Number.isInteger(m.v) && m.v > 1900 && m.v < 2100) { (S.ph.ans[id] = S.ph.ans[id] || {}).y = m.v; beep(880, .08); }
-    if (m.a === 'pm' && S.view === 'photos' && S.ph.phase === 'm' && Number.isInteger(m.v) && m.v >= 1 && m.v <= 12) { (S.ph.ans[id] = S.ph.ans[id] || {}).m = m.v; beep(880, .08); }
+    if (m.a === 'ph' && S.view === 'photos' && S.ph.phase === 'ask' && Date.now() <= S.ph.end + 800 && !S.ph.ans[id]
+      && Number.isInteger(m.y) && m.y > 1900 && m.y < 2100 && Number.isInteger(m.m) && m.m >= 1 && m.m <= 12) { S.ph.ans[id] = {y: m.y, m: m.m}; beep(880, .08); autoReveal(); }
     save(); render();
   }
 
@@ -314,7 +312,6 @@ function startHost() {
         T.fin = Date.now(); e.rank.push(t);
         const bonus = e.rank.length === 1 ? 6 : 3;
         if (mem.length) mem.forEach(([, p]) => p.s += bonus); else S.teams[t].b += bonus * 4;
-        if (e.rank.length === 2) setTimeout(() => celebrate('Fin de l\u2019escape game', 'esc'), 1500);
       }
       return true;
     }
@@ -327,27 +324,57 @@ function startHost() {
     if (pid && S.P[pid]) S.P[pid].s -= 1; else S.teams[t].b -= 1;
   }
 
-  // ---------- Jeu des photos ----------
+  // ---------- Quiz et photos : chronos et révélations ----------
+  const waiting = ans => online().filter(([id]) => !ans[id]  && ans[id] !== 0);
+  function qStart(i) { const Q = S.quiz; Q.i = i; Q.rev = false; Q.ans = {}; Q.tv = undefined; Q.end = Date.now() + QUIZ_MS; }
+  function qReveal() {
+    const Q = S.quiz, q = QUIZ[Q.ord[Q.i]]; if (!q || Q.rev) return;
+    Q.rev = true;
+    for (const [id, a] of Object.entries(Q.ans)) if (a === q[2] && S.P[id]) S.P[id].s++;
+    if (Q.tv !== undefined && Q.tv === q[2]) S.teams[Q.turn % 2].b++;
+    beep(990, .2);
+  }
+  function phStart(i) { const ph = S.ph; ph.i = i; ph.phase = 'ask'; ph.ans = {}; ph.tv = [{}, {}]; ph.end = Date.now() + PH_MS; }
   function phReveal() {
-    const ph = S.ph, cur = curPhoto(); if (!cur) return;
-    const yr = ph.phase === 'y';
-    for (const [id, a] of Object.entries(ph.ans)) if (S.P[id]) { const sc = phScore(a, cur); S.P[id].s += yr ? sc.ys : sc.ms; }
-    for (const t of [0, 1]) { const sc = phScore(ph.tv[t] || {}, cur); S.teams[t].b += yr ? sc.ys : sc.ms; }
-    ph.phase = yr ? 'yr' : 'mr'; beep(990, .2);
+    const ph = S.ph, cur = curPhoto(); if (!cur || ph.phase !== 'ask') return;
+    if (!online().length) for (const t of [0, 1]) {
+      const y = parseInt(($('#pty' + t) || {}).value, 10), m = parseInt(($('#ptm' + t) || {}).value, 10);
+      ph.tv[t] = {y: isNaN(y) ? null : y, m: isNaN(m) ? null : m};
+      S.teams[t].b += phPts(ph.tv[t], cur);
+    }
+    for (const [id, a] of Object.entries(ph.ans)) if (S.P[id]) S.P[id].s += phPts(a, cur);
+    ph.phase = 'rev'; beep(990, .2);
+  }
+  // Révélation automatique : à la fin du chrono, ou dès que tous les joueurs connectés ont répondu.
+  function autoReveal() {
+    const n = online().length;
+    if (S.view === 'quiz' && S.quiz.i >= 0 && !S.quiz.rev && QUIZ[S.quiz.ord[S.quiz.i]]) {
+      if (Date.now() >= S.quiz.end || (n && Object.keys(S.quiz.ans).filter(id => S.P[id] && S.P[id].on).length >= n)) { qReveal(); return true; }
+    }
+    if (S.view === 'photos' && S.ph.phase === 'ask' && curPhoto()) {
+      if (Date.now() >= S.ph.end || (n && Object.keys(S.ph.ans).filter(id => S.P[id] && S.P[id].on).length >= n)) { phReveal(); return true; }
+    }
+    return false;
   }
 
   // ---------- Rendu ----------
   function save() { if (!DEMO) store.set('noel-host', S); }
-  function render() { renderTop(); renderView(); push(); }
+  function render() { renderTop(); renderView(); renderAdm(); push(); }
   function shell() {
     app.innerHTML = `
       <header class="top">
         <h1>Soirée jeux de Noël</h1>
         <div id="scores" class="row"></div>
-        <button class="ghost" id="fs">Plein écran</button>
+        <div class="row" style="gap:8px">
+          <button class="ghost" data-adm="1" aria-expanded="${admOpen}">Corrections</button>
+          ${DEMO ? '' : '<button class="ghost" id="lk">Verrouiller</button>'}
+          <button class="ghost" id="fs">Plein écran</button>
+        </div>
       </header>
       <nav id="nav"></nav>
-      <main id="main"></main>`;
+      <main id="main"></main>
+      <aside id="adm" class="drawer" aria-label="Corrections" hidden></aside>`;
+    if ($('#lk')) $('#lk').onclick = () => lock(true);
     $('#fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
   }
   function renderTop() {
@@ -368,6 +395,32 @@ function startHost() {
     tick();
   }
   const plChip = ([id, p]) => `<span class="pl ${p.on || id.startsWith('tv') ? '' : 'off'}"><span class="dot d${p.t}"></span>${esc(p.n)} <span class="muted">${p.s}</span></span>`;
+
+  // ---------- Corrections (administrateur) ----------
+  let admOpen = false;
+  function renderAdm() {
+    const el = $('#adm'); if (!el) return;
+    el.hidden = !admOpen;
+    const hb = app.querySelector('[data-adm]'); if (hb) hb.setAttribute('aria-expanded', admOpen);
+    if (!admOpen) return;
+    if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // ne pas effacer une saisie en cours
+    const list = Object.entries(S.P).sort((a, b) => a[1].t - b[1].t || a[1].n.localeCompare(b[1].n));
+    const sm = 'style="min-height:34px;padding:0 10px"';
+    el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 class="big" style="margin:0">Corrections</h2><button class="ghost" data-adm="1">Fermer</button></div>
+      <p class="muted">Les changements s'appliquent tout de suite, téléphones compris.</p>
+      <h3>Équipes</h3>
+      ${[0, 1].map(t => `<div class="arow"><span class="dot d${t}"></span><b style="flex:1">${esc(S.teams[t].n)}</b>
+        <span class="muted">Bonus/malus</span><button class="alt" ${sm} data-sc="${t}:-1" aria-label="Retirer un point à l'équipe">−1</button><b style="min-width:3ch;text-align:center">${S.teams[t].b > 0 ? '+' : ''}${S.teams[t].b}</b><button class="alt" ${sm} data-sc="${t}:1" aria-label="Ajouter un point à l'équipe">+1</button>
+        <span class="mid" style="min-width:5ch;text-align:right"><b>${tot(t)}</b></span></div>`).join('')}
+      <h3>Joueurs</h3>
+      ${list.map(([id, p]) => `<div class="arow"><span class="dot d${p.t}"></span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(p.n)}</b>${p.on || id.startsWith('tv') ? '' : ' <span class="muted">(hors ligne)</span>'}</span>
+        <button class="alt" ${sm} data-ap="${id}:-1" aria-label="Retirer un point à ${esc(p.n)}">−1</button>
+        <input type="number" step="1" data-ps="${id}" value="${p.s}" aria-label="Score de ${esc(p.n)}" style="width:5.5ch;padding:4px;text-align:center">
+        <button class="alt" ${sm} data-ap="${id}:1" aria-label="Ajouter un point à ${esc(p.n)}">+1</button>
+        <button class="alt" ${sm} data-sw="${id}" title="Changer d'équipe" aria-label="Changer ${esc(p.n)} d'équipe">⇄</button>
+        <button class="ghost" ${sm} data-rm="${id}" aria-label="Retirer ${esc(p.n)} de la partie">Retirer</button></div>`).join('') || '<p class="muted">Aucun joueur.</p>'}`;
+  }
 
   function vAccueil() {
     return `<div class="grid2">
@@ -402,10 +455,15 @@ function startHost() {
     try { const q = qrcode(0, 'M'); q.addData(joinUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true}); } catch (e) {}
   }
 
+  // Pastilles « a répondu / attend » pour l'administrateur
+  const status = (ans, done) => `<div class="players">${online().map(([id, p]) => { const ok = ans[id] !== undefined; return `<span class="pl ${ok ? 'yes' : 'wait'}"><span class="dot d${p.t}"></span>${esc(p.n)} ${ok ? '✓' : done ? '✗' : '…'}</span>`; }).join('')}</div>`;
   function vQuiz() {
     const Q = S.quiz, q = QUIZ[Q.ord[Q.i]];
-    if (!q) return `<section class="card"><h2 class="big">Quiz terminé !</h2><p class="mid">${esc(S.teams[0].n)} : ${tot(0)} · ${esc(S.teams[1].n)} : ${tot(1)}</p>
-      <div class="row"><button data-qrestart="1">Rejouer avec d'autres questions</button><button class="alt" data-go="esc">Jeu suivant : escape game</button></div></section>`;
+    if (Q.i < 0) return `<section class="card"><h2 class="big">Quiz de Noël</h2>
+      <p class="mid">${Q.ord.length} questions. Chaque question dure ${QUIZ_MS / 1000} secondes, avec le chrono sur la télé et sur les téléphones. Bonne réponse : 1 point. La réponse s'affiche à la fin du chrono, ou dès que tout le monde a répondu.</p>
+      <button data-qgo="1">Lancer le quiz</button></section>`;
+    if (!q) return `<section class="card"><h2 class="big">Quiz terminé !</h2>
+      <div class="row"><button data-fx="Fin du quiz" data-fxk="quiz">Afficher le classement provisoire</button><button class="alt" data-go="esc">Jeu suivant : escape game</button><button class="alt" data-qrestart="1">Recommencer le quiz</button></div></section>`;
     const n = online().length, a = Object.keys(Q.ans).length, turnT = Q.turn % 2;
     const who = n ? `<span class="tag">${a} / ${n} réponses</span>` : `<span class="tag" style="background:var(--t${turnT});color:#fff">Au tour de l'équipe ${esc(S.teams[turnT].n)}</span>`;
     const tag = n || Q.rev ? 'div' : 'button';
@@ -415,25 +473,27 @@ function startHost() {
       return `<${tag} class="opt o${i} ${cls}" ${tag === 'button' ? `data-tv="${i}"` : ''}><i>${'ABCD'[i]}</i><span>${esc(o)}${voters ? `<br><small style="font-size:16px;opacity:.9">${voters}</small>` : ''}</span></${tag}>`;
     }).join('');
     return `<section class="card">
-      <div class="row"><span class="tag">Question ${Q.i + 1} / ${Q.ord.length}</span><span class="tag" style="background:#0001">${q[3]}</span>${who}</div>
+      <div class="row"><span class="tag">Question ${Q.i + 1} / ${Q.ord.length}</span><span class="tag" style="background:#0001">${q[3]}</span>${who}
+        ${Q.rev ? '' : `<span class="chrono" id="qt" style="margin-left:auto">${Math.max(0, Math.ceil((Q.end - Date.now()) / 1000))}</span>`}</div>
       <p class="big" style="margin:18px 0 0">${esc(q[0])}</p>
       <div class="opts">${opts}</div>
-      <div class="row" style="margin-top:24px">
-        ${Q.rev ? `<button data-qnext="1">${Q.i + 1 < Q.ord.length ? 'Question suivante' : 'Voir le résultat'}</button>` : n ? `<button data-qrev="1">Révéler la réponse</button>` : `<span class="mid">Sans téléphones : l'équipe donne sa réponse, cliquez dessus.</span>`}
+      ${n ? `<p class="muted" style="margin:18px 0 0">${Q.rev ? 'Réponses' : 'Qui a répondu'}</p>${status(Q.ans, Q.rev)}` : ''}
+      <div class="row" style="margin-top:20px">
+        ${Q.rev ? `<button data-qnext="1">${Q.i + 1 < Q.ord.length ? 'Question suivante' : 'Terminer le quiz'}</button>` : `<button class="alt" data-qrev="1">Révéler maintenant</button>${n ? '' : `<span class="mid">Sans téléphones : cliquez sur la réponse de l'équipe.</span>`}`}
       </div></section>`;
   }
 
   function vEsc() {
     const e = S.esc, N = ENIGMES.length;
-    const fmt = s => Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0');
     if (!e.on) return `<section class="card"><h2 class="big">Le Grinch a volé la hotte du Père Noël !</h2>
       <p class="mid">Il l'a enfermée derrière ${N} coffres. Chaque équipe résout les énigmes ensemble. Chaque coffre ouvert rapporte 1 point à chaque joueur de l'équipe, et 1 point de plus à celui qui a tapé le bon code. Au dernier coffre, chaque joueur gagne 6 points si son équipe arrive première, 3 points si elle est seconde.</p>
       <p class="mid">Un indice se débloque après ${HINT_MS / 1000} secondes sur un coffre. Il coûte 1 point à celui qui le demande.</p>
-      <button data-estart="1">Lancer le chrono</button></section>`;
+      <p class="mid">Pas de chrono : prenez votre temps !</p>
+      <button data-estart="1">Lancer l'escape game</button></section>`;
     return `<div class="grid2">${[0, 1].map(t => {
       const T = e.T[t], g = ENIGMES[T.st], done = T.st >= N;
       return `<section class="card">
-        <div class="row"><span class="dot d${t}"></span><h2 class="big" style="font-family:Nunito">${esc(S.teams[t].n)}</h2><span class="tag" id="et${t}">${fmt(Math.floor(((T.fin || Date.now()) - e.start) / 1000))}</span></div>
+        <div class="row"><span class="dot d${t}"></span><h2 class="big" style="font-family:Nunito">${esc(S.teams[t].n)}</h2></div>
         <div class="track">${ENIGMES.map((_, i) => `<span class="${i < T.st ? 'on' : ''}"></span>`).join('')}</div>
         <p class="muted">${T.st} coffre${T.st > 1 ? 's' : ''} ouvert${T.st > 1 ? 's' : ''} sur ${N} · ${T.h} indice${T.h > 1 ? 's' : ''}</p>
         ${T.by ? `<p class="okc" style="margin:0">Dernier coffre ouvert par ${esc(T.by)} (+1 bonus)</p>` : ''}
@@ -445,7 +505,7 @@ function startHost() {
           ${T.hint ? '' : `<button type="button" class="alt" id="eh${t}" data-ehint="${t}" disabled>Indice</button>`}</form>`}
       </section>`;
     }).join('')}</div>
-    <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game" data-fxk="esc">Terminer et voir les scores</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
+    <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game" data-fxk="esc">Afficher le classement provisoire</button><button class="alt" data-go="photos">Jeu suivant : photos</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
   }
 
   function vPhotos() {
@@ -462,32 +522,27 @@ function startHost() {
         <button class="alt" data-pdel="${p.id}" style="min-height:40px;padding:0 12px" aria-label="Retirer la photo">✕</button></div></div>`).join('')}</div>
     </section>`;
     if (!ph.ord.length || !cur) return `<section class="card"><h2 class="big">Quand a été prise cette photo ?</h2>
-      <p class="mid">Une photo de famille s'affiche sur la télé. Chacun devine d'abord l'année sur son téléphone, puis le mois. Bonne année : 1 point. Bon mois : 1 point. Les deux justes : 3 points. Une partie compte ${PH_NB} photos tirées au sort parmi les vôtres : c'est le jeu décisif, jusqu'à ${PH_NB * 3} points.</p>${ready.length && ready.length < PH_NB ? `<p class="err">Il faut au moins ${PH_NB} photos datées pour une partie complète (vous en avez ${ready.length}).</p>` : ''}
-      ${ph.ord.length && !cur ? `<p class="big okc">Partie terminée !</p>` : ''}
+      <p class="mid">Une photo de famille s'affiche sur la télé. Chacun a ${PH_MS / 1000} secondes pour donner l'année et le mois sur son téléphone ; la date s'affiche ensuite. Bonne année : 1 point. Bon mois : 1 point. Les deux justes : 3 points. Une partie compte ${PH_NB} photos tirées au sort parmi les vôtres : c'est le jeu décisif, jusqu'à ${PH_NB * 3} points.</p>${ready.length && ready.length < PH_NB ? `<p class="err">Il faut au moins ${PH_NB} photos datées pour une partie complète (vous en avez ${ready.length}).</p>` : ''}
+      ${ph.ord.length && !cur ? `<p class="big okc">Partie terminée !</p><button data-fx="Fin du jeu des photos" data-fxk="photos" style="margin-bottom:12px">Afficher le classement provisoire</button>` : ''}
       <button data-pstart="1" ${ready.length ? '' : 'disabled'}>${ready.length ? `Lancer la partie (${Math.min(PH_NB, ready.length)} photo${Math.min(PH_NB, ready.length) > 1 ? 's' : ''})` : 'Ajoutez d\u2019abord des photos datées'}</button></section>${setup}`;
-    const n = online().length, a = Object.values(ph.ans).filter(x => ph.phase.startsWith('y') ? x.y !== undefined : x.m !== undefined).length;
-    const answers = key => pls().filter(([id]) => ph.ans[id] && ph.ans[id][key] !== undefined).map(([id, p]) => {
-      const v = ph.ans[id][key], sc = phScore(ph.ans[id], cur)[key === 'y' ? 'ys' : 'ms'];
-      return `<span class="pl ${sc ? 'yes' : ''}"><span class="dot d${p.t}"></span>${esc(p.n)} : <b>${key === 'y' ? v : MOIS[v - 1]}</b>${sc ? ` +${sc}` : ''}</span>`;
-    }).join('') + (n ? '' : [0, 1].filter(t => ph.tv[t] && ph.tv[t][key] !== undefined).map(t => {
-      const v = ph.tv[t][key], sc = phScore(ph.tv[t], cur)[key === 'y' ? 'ys' : 'ms'];
-      return `<span class="pl ${sc ? 'yes' : ''}"><span class="dot d${t}"></span>${esc(S.teams[t].n)} : <b>${key === 'y' ? v : MOIS[v - 1]}</b>${sc ? ` +${sc}` : ''}</span>`;
-    }).join(''));
-    const tvIn = key => n ? '' : `<div class="row" style="margin-top:12px">${[0, 1].map(t => key === 'y'
-      ? `<input type="number" id="pt${t}" placeholder="Année ${esc(S.teams[t].n)}" min="1950" max="2100" style="flex:1 1 160px">`
-      : `<select id="pt${t}" style="flex:1 1 160px"><option value="">Mois ${esc(S.teams[t].n)}</option>${MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>`).join('')}</div>`;
-    let side;
-    if (ph.phase === 'y') side = `<p class="big">En quelle année ?</p>${n ? `<span class="tag">${a} / ${n} réponses</span>` : '<p class="mid">Chaque équipe donne son année :</p>'}${tvIn('y')}
-      <div class="row" style="margin-top:20px"><button data-preveal="1">Révéler l'année</button></div>`;
-    else if (ph.phase === 'yr') side = `<p class="muted" style="margin:0">L'année</p><p class="timer" style="margin:0">${cur.y}</p><div class="players">${answers('y')}</div>
-      <div class="row" style="margin-top:20px"><button data-pnext="m">Et le mois ?</button></div>`;
-    else if (ph.phase === 'm') side = `<p class="muted" style="margin:0">C'était en ${cur.y}</p><p class="big">Quel mois ?</p>${n ? `<span class="tag">${a} / ${n} réponses</span>` : '<p class="mid">Chaque équipe donne son mois :</p>'}${tvIn('m')}
-      <div class="row" style="margin-top:20px"><button data-preveal="1">Révéler le mois</button></div>`;
-    else side = `<p class="muted" style="margin:0">Prise en</p><p class="timer" style="margin:0;font-size:clamp(40px,5vw,84px)">${MOIS[cur.m - 1]} ${cur.y}</p><div class="players">${answers('m')}</div>
-      <div class="row" style="margin-top:20px"><button data-pnext="next">${ph.i + 1 < ph.ord.length ? 'Photo suivante' : 'Terminer'}</button></div>`;
+    const n = online().length, ask = ph.phase === 'ask';
+    const answers = pls().filter(([id]) => ph.ans[id]).map(([id, p]) => {
+      const a = ph.ans[id], sc = phPts(a, cur);
+      return `<span class="pl ${sc ? 'yes' : ''}"><span class="dot d${p.t}"></span>${esc(p.n)} : <b>${MOIS3[a.m - 1]} ${a.y}</b>${sc ? ` +${sc}` : ''}</span>`;
+    }).join('') + (n ? '' : [0, 1].map(t => { const a = ph.tv[t] || {}, sc = phPts(a, cur); return a.y || a.m ? `<span class="pl ${sc ? 'yes' : ''}"><span class="dot d${t}"></span>${esc(S.teams[t].n)} : <b>${a.m ? MOIS3[a.m - 1] : '?'} ${a.y || '?'}</b>${sc ? ` +${sc}` : ''}</span>` : ''; }).join(''));
+    const tvIn = n ? '' : `<div style="margin-top:12px">${[0, 1].map(t => `<div class="row" style="margin-top:8px"><span class="dot d${t}"></span>
+      <input type="number" id="pty${t}" placeholder="Année" min="1950" max="2100" style="flex:1 1 110px">
+      <select id="ptm${t}" style="flex:1 1 140px"><option value="">Mois</option>${MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></div>`).join('')}</div>`;
+    const side = ask
+      ? `<p class="big" style="margin:0">En quelle année et quel mois ?</p>
+        ${n ? `<p class="muted" style="margin:14px 0 0">${Object.keys(ph.ans).length} / ${n} réponses</p>${status(ph.ans, false)}` : `<p class="mid">Chaque équipe donne sa réponse :</p>${tvIn}`}
+        <div class="row" style="margin-top:20px"><button class="alt" data-preveal="1">Révéler maintenant</button></div>`
+      : `<p class="muted" style="margin:0">Photo prise en</p><p class="timer" style="margin:0;font-size:clamp(40px,5vw,84px)">${MOIS[cur.m - 1]} ${cur.y}</p>
+        <div class="players">${answers}</div>${n ? status(ph.ans, true) : ''}
+        <div class="row" style="margin-top:20px"><button data-pnext="1">${ph.i + 1 < ph.ord.length ? 'Photo suivante' : 'Terminer le jeu'}</button></div>`;
     return `<div class="phgame">
       <section class="phframe"><img data-pid="${cur.id}" alt="Photo de famille à dater"></section>
-      <section class="card"><span class="tag">Photo ${ph.i + 1} / ${ph.ord.length}</span><div style="margin-top:14px">${side}</div>
+      <section class="card"><div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Photo ${ph.i + 1} / ${ph.ord.length}</span>${ph.phase === 'ask' ? `<span class="chrono" id="pht">${Math.max(0, Math.ceil((ph.end - Date.now()) / 1000))}</span>` : ''}</div><div style="margin-top:14px">${side}</div>
         <p style="margin-top:24px"><button class="alt" data-pstop="1">Arrêter la partie</button></p></section>
     </div>`;
   }
@@ -643,12 +698,16 @@ function startHost() {
     document.body.appendChild(c); setTimeout(() => c.remove(), 5500);
   }
 
-  // ---------- Chrono de l'escape game ----------
+  // ---------- Chronos ----------
+  let lastLeft = -1;
   function tick() {
-    if (S.view !== 'esc' || !S.esc.on) return;
-    for (const t of [0, 1]) {
-      const T = S.esc.T[t], el = document.getElementById('et' + t), hb = document.getElementById('eh' + t);
-      if (el) { const s = Math.floor(((T.fin || Date.now()) - S.esc.start) / 1000); el.textContent = Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0'); }
+    if (autoReveal()) { save(); render(); return; }
+    const cd = (el, end) => { if (!el) return; const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); el.textContent = left; el.classList.toggle('hot', left <= 5);
+      if (left !== lastLeft) { if (left <= 5 && left > 0) beep(620, .06); lastLeft = left; } };
+    if (S.view === 'quiz') cd($('#qt'), S.quiz.end);
+    if (S.view === 'photos') cd($('#pht'), S.ph.end);
+    if (S.view === 'esc' && S.esc.on) for (const t of [0, 1]) {
+      const T = S.esc.T[t], hb = document.getElementById('eh' + t);
       if (hb) { const left = Math.ceil((HINT_MS - (Date.now() - T.since)) / 1000); hb.disabled = left > 0; hb.textContent = left > 0 ? `Indice dans ${left} s` : 'Indice (−1 point)'; }
     }
   }
@@ -661,28 +720,32 @@ function startHost() {
     if (d.v) { S.view = d.v; }
     else if (d.go) { S.view = d.go; }
     else if (d.sc) { const [t, n] = d.sc.split(':').map(Number); S.teams[t].b += n; }
+    else if (d.adm) { admOpen = !admOpen; renderAdm(); return; }
+    else if (d.ap) { const [id, n] = d.ap.split(':'); const p = S.P[id]; if (p) p.s += +n; }
+    else if (d.rm) {
+      if (!d.confirm) { d.confirm = '1'; b.textContent = 'Confirmer ?'; b.classList.remove('ghost'); return; }
+      delete S.P[d.rm];
+      if (room && !d.rm.startsWith('tv')) room.child('players/' + d.rm).remove();
+    }
     else if (d.sw) { const p = S.P[d.sw]; if (p) { p.t = 1 - p.t; if (room && !d.sw.startsWith('tv')) room.child('players/' + d.sw + '/team').set(p.t); } }
     else if (d.reset) {
       if (!d.confirm) { d.confirm = '1'; b.textContent = 'Cliquez encore pour confirmer'; return; }
       const keepP = S.P, keepPh = S.photos; S = fresh(); S.P = keepP; S.photos = keepPh; for (const p of Object.values(S.P)) p.s = 0; connectRoom();
     }
     // Quiz
-    else if (d.tv !== undefined) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; if (+d.tv === q[2]) { S.teams[S.quiz.turn % 2].b++; beep(990, .2); } else beep(200, .3); }
-    else if (d.qrev) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; for (const [id, a] of Object.entries(S.quiz.ans)) if (a === q[2] && S.P[id]) S.P[id].s++; beep(990, .2); }
-    else if (d.qnext) { S.quiz.i++; S.quiz.rev = false; S.quiz.ans = {}; S.quiz.turn++; if (S.quiz.i >= S.quiz.ord.length) celebrate('Fin du quiz', 'quiz'); }
-    else if (d.qrestart) { S.quiz = {ord: pickQuiz(), i: 0, rev: false, ans: {}, turn: 0}; }
+    else if (d.qgo) { qStart(0); }
+    else if (d.tv !== undefined) { if (!S.quiz.rev) { S.quiz.tv = +d.tv; qReveal(); } }
+    else if (d.qrev) { qReveal(); }
+    else if (d.qnext) { S.quiz.turn++; if (S.quiz.i + 1 < S.quiz.ord.length) qStart(S.quiz.i + 1); else { S.quiz.i++; } }
+    else if (d.qrestart) { S.quiz = newQuiz(); }
     // Escape
     else if (d.estart) { S.esc = newEsc(); S.esc.on = true; S.esc.start = Date.now(); S.esc.T.forEach(T => T.since = S.esc.start); }
     else if (d.ehint) { hint(+d.ehint); }
     else if (d.ereset) { S.esc = newEsc(); }
     // Photos
-    else if (d.pstart) { S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)).slice(0, PH_NB); }
-    else if (d.preveal) {
-      if (!online().length) for (const t of [0, 1]) { const i = document.getElementById('pt' + t), v = i ? parseInt(i.value, 10) : NaN; if (!isNaN(v)) S.ph.tv[t][S.ph.phase === 'y' ? 'y' : 'm'] = v; }
-      phReveal();
-    }
-    else if (d.pnext === 'm') { S.ph.phase = 'm'; }
-    else if (d.pnext === 'next') { S.ph.i++; S.ph.phase = 'y'; S.ph.ans = {}; S.ph.tv = [{}, {}]; if (S.ph.i >= S.ph.ord.length) celebrate('Fin du jeu des photos', 'photos'); }
+    else if (d.pstart) { S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)).slice(0, PH_NB); phStart(0); }
+    else if (d.preveal) { phReveal(); }
+    else if (d.pnext) { if (S.ph.i + 1 < S.ph.ord.length) phStart(S.ph.i + 1); else { S.ph.i++; } }
     else if (d.pstop) { S.ph = newPh(); }
     else if (d.pdel) { const id = d.pdel; S.photos = S.photos.filter(p => p.id !== id); pdb.del(id); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
     // Classement
@@ -708,6 +771,7 @@ function startHost() {
     const el = ev.target, m = /^tn([01])$/.exec(el.id);
     if (m) { S.teams[+m[1]].n = el.value.trim().slice(0, 16) || (m[1] === '0' ? 'Rennes' : 'Lutins'); save(); render(); return; }
     if (el.id === 'phf') { const files = [...el.files]; el.value = ''; addPhotos(files); return; }
+    if (el.dataset.ps) { const p = S.P[el.dataset.ps]; if (p) { const v = parseInt(el.value, 10); p.s = Number.isFinite(v) ? v : 0; } el.blur(); save(); render(); return; }
     if (el.dataset.py || el.dataset.pm) {
       const p = S.photos.find(x => x.id === (el.dataset.py || el.dataset.pm)); if (!p) return;
       const v = parseInt(el.value, 10);
@@ -716,11 +780,76 @@ function startHost() {
     }
   });
 
+  // ---------- Compte administrateur ----------
+  // Le code est demandé à l'ouverture de la page télé. Tant qu'il n'est pas saisi,
+  // le jeu tourne (les téléphones peuvent répondre) mais personne ne peut toucher aux commandes.
+  const ADM = 'noel-admin';
+  async function hashCode(c) {
+    const txt = 'noel-admin:' + c;
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+      return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 5381; for (const ch of txt) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'x' + h.toString(16);
+  }
+  const sess = {get() { try { return sessionStorage.getItem(ADM); } catch (e) { return null; } }, set(v) { try { v ? sessionStorage.setItem(ADM, v) : sessionStorage.removeItem(ADM); } catch (e) {} }};
+  let locked = false;
+  const lockUi = document.createElement('div'); lockUi.id = 'lock';
+  const blockIfLocked = ev => { if (locked && !ev.target.closest('#lock')) { ev.stopPropagation(); ev.preventDefault(); } };
+  ['click', 'submit', 'change', 'keydown', 'input'].forEach(t => document.addEventListener(t, blockIfLocked, true));
+  function lock(on) {
+    locked = on; if (on) sess.set(null);
+    for (const c of document.body.children) if (c !== lockUi) c.inert = on;
+    document.body.classList.toggle('locked', on);
+    drawLock(store.get(ADM, null) ? 'enter' : 'create');
+  }
+  function drawLock(mode) {
+    if (!locked) { lockUi.innerHTML = ''; return; }
+    if (mode === 'bar') { lockUi.innerHTML = `<button class="lockbar" data-unlock="1">Écran verrouillé · Déverrouiller (admin)</button>`; return; }
+    const create = mode === 'create';
+    lockUi.innerHTML = `<div class="gate" role="dialog" aria-modal="true" aria-labelledby="gt"><form class="card" id="gf">
+      <h2 class="big" id="gt" style="margin-top:0">${create ? 'Créer le code administrateur' : 'Code administrateur'}</h2>
+      <p class="mid">${create ? 'Seule la personne qui a ce code peut lancer les jeux, les classements et faire des corrections sur ce PC. 4 caractères minimum.' : 'Tapez le code pour piloter les jeux. En attendant, les téléphones restent connectés.'}</p>
+      <input type="password" id="g1" autocomplete="off" placeholder="Code" aria-label="Code" minlength="4" required>
+      ${create ? '<input type="password" id="g2" autocomplete="off" placeholder="Retapez le code" aria-label="Confirmer le code" style="margin-top:10px" required>' : ''}
+      <p class="err" id="ge" role="alert"></p>
+      <div class="row"><button type="submit">${create ? 'Créer le code' : 'Déverrouiller'}</button>
+      ${create ? '' : '<button type="button" class="ghost" data-glater="1">Plus tard</button><button type="button" class="ghost" data-gforget="1">Code oublié ?</button>'}</div>
+    </form></div>`;
+    setTimeout(() => { const i = $('#g1'); if (i) i.focus(); }, 50);
+  }
+  lockUi.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.unlock) drawLock(store.get(ADM, null) ? 'enter' : 'create');
+    else if (b.dataset.glater) drawLock('bar');
+    else if (b.dataset.gforget) {
+      if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Effacer le code ET la partie en cours ? Cliquez encore'; return; }
+      localStorage.removeItem(ADM); localStorage.removeItem('noel-host'); location.reload();
+    }
+  });
+  lockUi.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const c1 = $('#g1').value, c2 = $('#g2') ? $('#g2').value : null, er = $('#ge');
+    if (c1.length < 4) { er.textContent = '4 caractères minimum.'; return; }
+    if (c2 !== null) {
+      if (c1 !== c2) { er.textContent = 'Les deux codes sont différents.'; return; }
+      const h = await hashCode(c1); store.set(ADM, h); sess.set(h); lock(false); return;
+    }
+    const h = await hashCode(c1);
+    if (h === store.get(ADM, null)) { sess.set(h); lock(false); }
+    else { er.textContent = 'Code incorrect.'; $('#g1').value = ''; $('#g1').focus(); }
+  });
+
   // ---------- Démarrage ----------
   shell();
   S.fx = null;
   connectRoom();
   save(); render();
+  if (!DEMO) {
+    document.body.appendChild(lockUi);
+    const h = store.get(ADM, null);
+    if (!h || sess.get() !== h) lock(true);
+  }
 }
 
 // =====================================================================
@@ -730,7 +859,7 @@ function startPhone(code) {
   const pid = store.get('noel-pid', null) || ('p' + rid(10));
   store.set('noel-pid', pid);
   let me = store.get('noel-me-' + code, null);
-  let screen = null, hintAt = 0, hintKey = '', yGuess = null;
+  let screen = null, hintAt = 0, hintKey = '', yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
   if (!db) {
     app.innerHTML = `<div class="phone"><div class="card"><h1 class="fest" style="color:var(--bg)">Oups</h1><p class="mid">La connexion au jeu n'est pas configurée. Préviens l'organisateur (fichier config.js).</p></div></div>`;
     return;
@@ -744,6 +873,15 @@ function startPhone(code) {
     ref.child('online').onDisconnect().set(false);
     db.ref('.info/connected').on('value', s => { if (s.val() === true) { ref.child('online').set(true); ref.child('online').onDisconnect().set(false); } });
     room.child('screens/' + pid).on('value', s => { screen = s.val(); draw(); });
+    // Si l'organisateur retire ce joueur, on revient au formulaire.
+    let seen = false;
+    ref.child('name').on('value', s => {
+      if (s.val()) { seen = true; return; }
+      if (!seen) return;
+      seen = false; ref.child('name').off(); room.child('screens/' + pid).off(); ref.child('online').onDisconnect().cancel();
+      store.set('noel-me-' + code, null); me = null; form();
+      const c = document.querySelector('#jf'); if (c) c.insertAdjacentHTML('afterbegin', '<p class="mid err">L\u2019organisateur t\u2019a retiré de la partie. Tu peux te réinscrire.</p>');
+    });
   }
 
   function form() {
@@ -769,7 +907,16 @@ function startPhone(code) {
     const left = Math.ceil((hintAt - Date.now()) / 1000);
     hb.disabled = left > 0; hb.textContent = left > 0 ? `Indice disponible dans ${left} s` : 'Indice (coûte 1 point à l\u2019équipe)';
   }
-  setInterval(hintTick, 250);
+  let wasOver = true;
+  setInterval(() => {
+    hintTick();
+    const pc = $('#pc'); if (!pc) return;
+    const left = Math.max(0, Math.ceil((cEnd - Date.now()) / 1000));
+    pc.textContent = left; pc.classList.toggle('hot', left <= 5);
+    const over = left <= 0;
+    if (over && !wasOver) draw();
+    wasOver = over;
+  }, 250);
 
   function draw() {
     const s = screen;
@@ -778,10 +925,15 @@ function startPhone(code) {
     const head = `<div class="ph-h"><div><b style="font-size:20px">${esc(h.n)}</b><br><span class="dot d${h.t}"></span> ${esc(h.team)} · ${h.s ?? '?'} pt${h.s > 1 ? 's' : ''}</div>
       <div style="text-align:right;font-weight:900">${esc((h.tn || [])[0])} ${h.ts ? h.ts[0] : '?'}<br>${esc((h.tn || [])[1])} ${h.ts ? h.ts[1] : '?'}</div></div>`;
     let body = '';
+    const ck = s.s + ':' + s.n;
+    if ((s.s === 'quiz' || s.s === 'ph') && ck !== cKey) { cKey = ck; cEnd = Date.now() + (s.left || 0); }
+    const over = (s.s === 'quiz' || s.s === 'ph') && Date.now() >= cEnd;
+    const chrono = `<div class="chrono" id="pc" aria-live="off">${Math.max(0, Math.ceil((cEnd - Date.now()) / 1000))}</div>`;
     if (s.s === 'quiz') {
-      body = `<div class="card"><span class="tag">Question ${s.n} / ${s.tot}</span><p class="mid"><b>${esc(s.q)}</b></p>
-        ${s.mine >= 0 ? `<p class="mid okc">Réponse envoyée : ${'ABCD'[s.mine]}. Attends la révélation !</p>` : ''}</div>
-        <div class="opts">${(s.o || []).map((o, i) => `<button class="opt o${i} ${s.mine >= 0 && s.mine !== i ? 'dim' : ''}" data-a="${i}" ${s.mine >= 0 ? 'disabled' : ''}><i>${'ABCD'[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>`;
+      const lock = s.mine >= 0 || over;
+      body = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Question ${s.n} / ${s.tot}</span>${chrono}</div><p class="mid"><b>${esc(s.q)}</b></p>
+        ${s.mine >= 0 ? `<p class="mid okc">Réponse envoyée : ${'ABCD'[s.mine]}. Attends la révélation !</p>` : over ? `<p class="mid err">Temps écoulé !</p>` : ''}</div>
+        <div class="opts">${(s.o || []).map((o, i) => `<button class="opt o${i} ${s.mine >= 0 && s.mine !== i ? 'dim' : ''}" data-a="${i}" ${lock ? 'disabled' : ''}><i>${'ABCD'[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>`;
     } else if (s.s === 'quizr') {
       body = `<div class="card" style="text-align:center"><p class="big ${s.ok ? 'okc' : 'err'}">${s.ok ? 'Bonne réponse ! +1' : s.none ? 'Pas de réponse…' : 'Raté !'}</p><p class="mid">La réponse était : <b>${esc(s.good)}</b></p></div>`;
     } else if (s.s === 'esc') {
@@ -793,24 +945,24 @@ function startPhone(code) {
         ${s.err ? `<p class="err">Mauvais code (${s.err} essai${s.err > 1 ? 's' : ''})</p>` : ''}
         <form id="cf"><input id="cv" placeholder="Code du coffre" autocomplete="off" autocapitalize="characters"><button type="submit" style="width:100%;margin-top:10px">Ouvrir le coffre</button></form>
         ${s.indice ? '' : `<button class="alt" id="hb" style="width:100%;margin-top:10px" disabled>Indice</button>`}</div>`;
-    } else if (s.s === 'py') {
+    } else if (s.s === 'ph') {
       const [lo, hi] = s.r || [2000, 2026];
+      if (gKey !== String(s.n)) { gKey = String(s.n); mGuess = 0; }
       if (yGuess === null || yGuess < lo || yGuess > hi) yGuess = Math.round((lo + hi) / 2);
-      body = s.mine ? `<div class="card" style="text-align:center"><span class="tag">Photo ${s.n} / ${s.tot}</span><p class="mid">Tu as répondu</p><p class="big">${s.mine}</p><p class="mid">Attends la révélation sur la télé !</p></div>`
-        : `<div class="card" style="text-align:center"><span class="tag">Photo ${s.n} / ${s.tot}</span><p class="mid"><b>En quelle année a été prise la photo ?</b></p>
+      const head2 = `<div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Photo ${s.n} / ${s.tot}</span>${chrono}</div>`;
+      body = s.mine ? `<div class="card" style="text-align:center">${head2}<p class="mid">Réponse envoyée</p><p class="big">${MOIS[s.mine.m - 1]} ${s.mine.y}</p><p class="mid">Attends la révélation sur la télé !</p></div>`
+        : over ? `<div class="card" style="text-align:center">${head2}<p class="big err">Temps écoulé !</p><p class="mid">Regarde la télé pour la réponse.</p></div>`
+        : `<div class="card" style="text-align:center">${head2}<p class="mid"><b>Quand a été prise cette photo ?</b></p>
           <div class="row" style="justify-content:center;flex-wrap:nowrap"><button class="alt" data-yd="-1" style="font-size:28px;width:64px" aria-label="Année précédente">−</button><span class="big" id="yv" style="min-width:4ch">${yGuess}</span><button class="alt" data-yd="1" style="font-size:28px;width:64px" aria-label="Année suivante">+</button></div>
-          <input type="range" id="yr" min="${lo}" max="${hi}" value="${yGuess}" style="margin:18px 0;padding:0;border:0" aria-label="Année">
-          <button id="ys" style="width:100%">Valider ${yGuess}</button></div>`;
+          <input type="range" id="yr" min="${lo}" max="${hi}" value="${yGuess}" style="margin:14px 0;padding:0;border:0" aria-label="Année">
+          <div class="months">${MOIS3.map((m, i) => `<button class="${mGuess === i + 1 ? '' : 'alt'}" data-m="${i + 1}" aria-pressed="${mGuess === i + 1}">${m}</button>`).join('')}</div>
+          <button id="ys" style="width:100%;margin-top:14px" ${mGuess ? '' : 'disabled'}>${mGuess ? 'Valider ' + MOIS[mGuess - 1] + ' ' + yGuess : 'Choisis un mois'}</button></div>`;
     } else if (s.s === 'rank') {
       const medal = ['', 'Or', 'Argent', 'Bronze'][s.r] || '';
       body = `<div class="card" style="text-align:center"><span class="tag">${esc(s.title)}</span>
         <p class="mid" style="margin-bottom:0">Ta place</p><p class="timer" style="margin:4px 0">${s.r === 1 ? '1er' : s.r + 'e'}</p>
         <p class="mid" style="margin-top:0">sur ${s.of} joueurs · <b>${s.sc} pt${Math.abs(s.sc) > 1 ? 's' : ''}</b>${medal ? `<br><span class="tag">Médaille ${medal}</span>` : ''}</p>
         <p class="mid">${esc(s.team)}</p><p class="muted">Regarde la télé !</p></div>`;
-    } else if (s.s === 'pm') {
-      body = `<div class="card" style="text-align:center"><span class="tag">Photo ${s.n} / ${s.tot}</span><p class="mid">C'était en <b>${s.y}</b>. <b>Quel mois ?</b></p>
-        ${s.mine ? `<p class="mid okc">Réponse envoyée : ${MOIS[s.mine - 1]}</p>` : ''}
-        <div class="months">${MOIS3.map((m, i) => `<button class="${s.mine === i + 1 ? '' : 'alt'}" data-m="${i + 1}" ${s.mine ? 'disabled' : ''}>${m}</button>`).join('')}</div></div>`;
     } else {
       body = `<div class="card"><p class="mid">${esc(s.msg)}</p></div>`;
     }
@@ -820,12 +972,13 @@ function startPhone(code) {
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cv').value.trim(); if (v) { send({a: 'code', v: v.slice(0, 30)}); $('#cv').value = ''; } };
     if ($('#hb')) { $('#hb').onclick = () => send({a: 'hint'}); hintTick(); }
-    const setY = v => { yGuess = v; $('#yv').textContent = v; $('#yr').value = v; $('#ys').textContent = 'Valider ' + v; };
+    const lbl = () => { const b = $('#ys'); if (!b) return; b.disabled = !mGuess; b.textContent = mGuess ? 'Valider ' + MOIS[mGuess - 1] + ' ' + yGuess : 'Choisis un mois'; };
+    const setY = v => { yGuess = v; $('#yv').textContent = v; $('#yr').value = v; lbl(); };
     app.querySelectorAll('[data-yd]').forEach(b => b.onclick = () => { const r = $('#yr'); setY(Math.min(+r.max, Math.max(+r.min, yGuess + +b.dataset.yd))); });
     if ($('#yr')) $('#yr').oninput = e => setY(+e.target.value);
-    if ($('#ys')) $('#ys').onclick = () => { send({a: 'py', v: yGuess}); if (navigator.vibrate) navigator.vibrate(40); };
-    app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { send({a: 'pm', v: +b.dataset.m}); if (navigator.vibrate) navigator.vibrate(40); });
-    $('#chg').onclick = () => { room.child('screens/' + pid).off(); form(); };
+    if ($('#ys')) $('#ys').onclick = () => { if (!mGuess || Date.now() >= cEnd) return; send({a: 'ph', y: yGuess, m: mGuess}); if (navigator.vibrate) navigator.vibrate(40); };
+    app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mGuess = +b.dataset.m; app.querySelectorAll('[data-m]').forEach(x => { const on = +x.dataset.m === mGuess; x.className = on ? '' : 'alt'; x.setAttribute('aria-pressed', on); }); lbl(); });
+    $('#chg').onclick = () => { room.child('screens/' + pid).off(); room.child('players/' + pid + '/name').off(); form(); };
   }
 
   if (me) { app.innerHTML = `<div class="phone"><div class="card"><p class="mid">Connexion…</p></div></div>`; join(); }
