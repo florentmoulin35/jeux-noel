@@ -3,8 +3,9 @@
 // Nombre de questions tirées au sort à chaque partie (mélange de Facile, Moyen et Expert)
 window.QUIZ_NB = 20;
 
-// Barème sur 100 points par joueur : Quiz 20 + Escape game 20 + Photos 60.
-// Quiz : 20 questions × 1 point. Escape game : 10 coffres × 1 point + bonus d'arrivée 6 (ou 3) + bonus de code trouvé (environ 20).
+// Barème sur environ 125 points par joueur : Quiz 20 + Le plus proche 15 + Vrai ou faux 10 + Escape game 20 + Photos 60.
+// Quiz : 20 questions × 1 point. Le plus proche : 5 questions, 3 points au plus proche, 2 au 2e, 1 au 3e.
+// Vrai ou faux : 10 affirmations × 1 point. Escape game : 10 coffres × 1 point + bonus d'arrivée 6 (ou 3) + bonus de code trouvé (environ 20).
 // Photos : PHOTOS_NB photos × 3 points max (année juste 1, mois juste 1, les deux 3) = 60.
 window.PHOTOS_NB = 20;
 
@@ -71,3 +72,39 @@ window.FAMILLE = {
   joueurs: ["Christine", "Franck", "Amandine", "Guillaume", "Florent", "Elise", "Romane", "Lou"],
   petits: ["Louis", "Albane"]
 };
+
+// Jeu 2 « Le plus proche gagne » : chacun tape un nombre, les plus proches marquent 3, 2 et 1 points.
+// [question, bonne réponse (nombre), unité affichée après le nombre, anecdote]
+window.PROCHE_NB = 5;
+window.PROCHE_CHRONO = 30;
+window.PROCHE = [
+  ["Dans la chanson « Les douze jours de Noël », combien de cadeaux reçoit-on en tout ?", 364, "cadeaux", "1 le 1er jour, 1 + 2 le 2e, 1 + 2 + 3 le 3e… presque un cadeau par jour de l'année !"],
+  ["En quelle année Tino Rossi a-t-il chanté « Petit Papa Noël » pour la première fois ?", 1946, "", "La chanson a été créée pour le film « Destins ». C'est l'un des disques les plus vendus en France."],
+  ["En quelle année est sorti le film « Le Père Noël est une ordure » ?", 1982, "", "D'abord une pièce de théâtre de la troupe du Splendid, jouée dès 1979."],
+  ["En quelle année Tchaïkovski a-t-il présenté le ballet « Casse-Noisette » pour la première fois ?", 1892, "", "Première à Saint-Pétersbourg, en décembre 1892."],
+  ["En quelle année a été publiée la chanson « Jingle Bells » ?", 1857, "", "Elle s'appelait alors « One Horse Open Sleigh »."],
+  ["En quelle année La Poste a-t-elle créé le secrétariat du Père Noël, qui répond aux lettres des enfants ?", 1962, "", "Françoise Dolto a écrit la première réponse du Père Noël."],
+  ["En quelle année est sorti le film « Le Grinch » avec Jim Carrey ?", 2000, "", "Le maquillage de Jim Carrey demandait plusieurs heures chaque jour."],
+  ["En quelle année est sorti le dessin animé « La Reine des neiges » ?", 2013, "", "Il s'inspire d'un conte d'Andersen, « La Reine des neiges »."]
+];
+
+// Jeu 3 « Vrai ou faux de Noël » : 1 point par bonne réponse.
+// [affirmation, true si c'est vrai, explication]
+window.VF_NB = 10;
+window.VF_CHRONO = 15;
+window.VF = [
+  ["Le Père Noël a une adresse officielle en France et il répond aux lettres.", true, "Vrai ! Le secrétariat du Père Noël de La Poste répond à chaque lettre depuis 1962."],
+  ["Rudolph, le renne au nez rouge, a été inventé pour un grand magasin.", true, "Vrai ! Il est né en 1939 dans un livret offert aux clients du magasin Montgomery Ward."],
+  ["Les rennes femelles n'ont pas de bois.", false, "Faux ! Chez les rennes, les femelles ont aussi des bois, et elles les gardent tout l'hiver."],
+  ["Le gui pousse dans la terre, au pied des arbres.", false, "Faux ! Le gui pousse sur les branches des arbres, dont il puise la sève."],
+  ["« Jingle Bells » a été la première chanson jouée depuis l'espace.", true, "Vrai ! En 1965, les astronautes de Gemini 6 l'ont jouée avec un harmonica et des grelots."],
+  ["En Australie, Noël tombe en plein été.", true, "Vrai ! On y fête souvent Noël à la plage."],
+  ["Au Japon, beaucoup de familles mangent du poulet frit KFC à Noël.", true, "Vrai ! Une tradition née d'une publicité des années 1970."],
+  ["Le Grinch déteste Noël parce qu'il est allergique aux sapins.", false, "Faux ! Son cœur est deux fois trop petit."],
+  ["La bûche de Noël était à l'origine un vrai morceau de bois.", true, "Vrai ! On faisait brûler une grosse bûche dans la cheminée pendant la nuit de Noël."],
+  ["Les Rois mages arrivent à la crèche le 25 décembre.", false, "Faux ! On fête leur arrivée le 6 janvier, à l'Épiphanie."],
+  ["Le Père Noël a toujours été habillé en rouge.", false, "Faux ! Avant le XXe siècle, on le dessinait aussi en vert, en bleu ou en brun."],
+  ["« La Reine des neiges » de Disney s'inspire d'un conte d'Andersen.", true, "Vrai ! Le conte d'Andersen date de 1844."],
+  ["Les sapins de Noël perdent toutes leurs aiguilles en hiver.", false, "Faux ! Le sapin reste vert toute l'année, c'est pour ça qu'il est devenu un symbole de Noël."],
+  ["Le premier sapin de Noël décoré connu est mentionné en Alsace.", true, "Vrai ! Un texte de Sélestat en parle dès 1521."]
+];

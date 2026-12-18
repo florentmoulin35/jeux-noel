@@ -252,18 +252,28 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 @keyframes kst{50%{transform:scale(1.12) rotate(8deg);filter:drop-shadow(0 0 40px #fff6b0)}}
 @keyframes fromL{from{opacity:0;transform:translateX(-60vw)}}@keyframes fromR{from{opacity:0;transform:translateX(60vw)}}
 @media (prefers-reduced-motion:reduce){.gen .sc,.tag2,.kid,.gcard,.late{transition:none!important}.tag2.on{opacity:1;transform:rotate(var(--r))}}
+.vf2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.vf2 .opt{justify-content:center;min-height:120px;font-size:clamp(28px,3.2vw,54px)}
+.ovt{background:#2f9e5a}.ovf{background:#d6453d}
+.phone .vf2 .opt{min-height:120px;font-size:30px;justify-content:center;text-align:center;flex-direction:column;gap:6px}
+.ppans{font-size:clamp(48px,7vw,110px);font-weight:900;color:var(--bg);margin:12px 0 0;line-height:1}.ppans small{font-size:.4em}
+.gen .gcards{max-width:96vw;gap:clamp(10px,1.2vw,20px)}
+.gen .gcard{padding:clamp(12px,2vh,24px) clamp(10px,1vw,16px)}
+.gen .gcard b{font-size:clamp(22px,2.1vw,36px)}
+.gen .gcard p{font-size:clamp(13px,1.1vw,18px)}
+.gen .gic{font-size:clamp(36px,6vh,64px)}
 </style>
 </head>
 <body>
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261218234811';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
+window.NOEL_V='20261218235419';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="config.js?v=20261218234811"></script>
-<script src="data.js?v=20261218234811"></script>
-<script src="app.js?v=20261218234811"></script>
+<script src="config.js?v=20261218235419"></script>
+<script src="data.js?v=20261218235419"></script>
+<script src="app.js?v=20261218235419"></script>
 </body>
 </html>

@@ -11,6 +11,10 @@ const HINT_MS = (window.INDICE_DELAI || 20) * 1000;
 const LOCK_MS = (window.BLOCAGE_ERREUR ?? 10) * 1000; // blocage de l'escape game après un mauvais code
 const PH_NB = window.PHOTOS_NB || 20;
 const QUIZ_MS = (window.QUIZ_CHRONO || 15) * 1000, PH_MS = (window.PHOTO_CHRONO || 30) * 1000;
+const PP_MS = (window.PROCHE_CHRONO || 30) * 1000, VF_MS = (window.VF_CHRONO || 15) * 1000;
+const GAMES = ['quiz', 'pp', 'vf', 'esc', 'photos'];
+// Nombre lisible : 1946 reste 1946, 25000 devient 25 000.
+const fmtN = n => Math.abs(n) >= 10000 ? Number(n).toLocaleString('fr-FR') : String(n).replace('.', ',');
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -246,6 +250,8 @@ function startHost() {
   const newEsc = () => ({on: false, start: 0, T: [0, 1].map(() => ({st: 0, h: 0, fin: 0, hint: false, err: 0, since: 0})), rank: []});
   const newPh = () => ({ord: [], i: 0, phase: 'ask', ans: {}, tv: [{}, {}], end: 0});
   const newQuiz = () => ({ord: pickQuiz(), i: -1, rev: false, ans: {}, turn: 0, end: 0});
+  const newPP = () => ({ord: shuffle((window.PROCHE || []).map((_, i) => i)).slice(0, window.PROCHE_NB || 5), i: -1, rev: false, ans: {}, pts: {}, list: [], end: 0, msg: ''});
+  const newVF = () => ({ord: shuffle((window.VF || []).map((_, i) => i)).slice(0, window.VF_NB || 10), i: -1, rev: false, ans: {}, at: {}, end: 0, msg: ''});
   const fresh = () => ({
     v: 3,
     code: rid(4),
@@ -253,6 +259,8 @@ function startHost() {
     P: {},
     view: 'accueil',
     quiz: newQuiz(),
+    pp: newPP(),
+    vf: newVF(),
     esc: newEsc(),
     photos: [],
     ph: newPh(),
@@ -261,21 +269,25 @@ function startHost() {
   });
   let S = store.get('noel-host', null);
   if (!S || S.v !== 3) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
+  if (!S.pp) S.pp = newPP(); if (!S.vf) S.vf = newVF();
   // Page de démo (demo.html) : joueurs fictifs, rien n'est enregistré.
   const DEMO = !!window.NOEL_DEMO;
   if (DEMO) {
-    S = fresh(); S.view = 'final'; S.done = {quiz: true, esc: true, photos: true};
+    S = fresh(); S.view = 'final'; S.done = {quiz: true, pp: true, vf: true, esc: true, photos: true};
     [['Léa', 0, 78], ['Papa', 0, 66], ['Mamie', 0, 59], ['Tonton', 0, 41], ['Tom', 1, 74], ['Maman', 1, 63], ['Papi', 1, 52], ['Tata', 1, 35]]
       .forEach(([n, t, sc], i) => S.P['tvdemo' + i] = {n, t, s: sc, on: false});
   }
 
-  const VIEWS = [['gen', '🎬 Générique'], ['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['prov', 'Classement provisoire'], ['final', 'Classement final']];
+  const VIEWS = [['gen', '🎬 Générique'], ['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['pp', 'Le plus proche'], ['vf', 'Vrai ou faux'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['prov', 'Classement provisoire'], ['final', 'Classement final']];
   // Score d'équipe = somme des scores individuels. Une équipe qui a moins de joueurs reçoit,
   // pour chaque joueur manquant, la moyenne (arrondie) des scores de ses propres joueurs.
   const members = t => Object.values(S.P).filter(p => p.t === t);
   const sumT = t => members(t).reduce((a, p) => a + p.s, 0);
   const bonusT = t => { const n = members(t).length, o = members(1 - t).length; return n && n < o ? Math.round(sumT(t) / n) * (o - n) : 0; };
   const tot = t => S.teams[t].b + sumT(t) + bonusT(t);
+  // Joueur virtuel « Le Père Noël » : complète l'équipe qui a un joueur de moins, avec la moyenne (arrondie) de ses coéquipiers.
+  const santas = () => [0, 1].flatMap(t => { const n = members(t).length, o = members(1 - t).length; if (!n || n >= o) return [];
+    const avg = Math.round(sumT(t) / n); return Array.from({length: o - n}, (_, k) => ({id: 'santa' + t + k, n: '🎅 Le Père Noël' + (k ? ' ' + (k + 1) : ''), t, s: avg, santa: true})); });
   // Nom long des équipes (générique et classements) : « Les Rennes », « Les Lutins ».
   const TL = t => { const n = S.teams[t].n; return /^(rennes|lutins)$/i.test(n) ? 'Les ' + n : n; };
   const TLES = t => /^les /i.test(TL(t));
@@ -285,7 +297,7 @@ function startHost() {
   const online = () => Object.entries(S.P).filter(([, p]) => p.on);
   // Classement individuel : rang partagé en cas d'égalité.
   function ranking() {
-    const l = pls().map(([id, p]) => ({id, n: p.n, t: p.t, s: p.s})).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n));
+    const l = pls().map(([id, p]) => ({id, n: p.n, t: p.t, s: p.s})).concat(santas()).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n));
     l.forEach((x, i) => x.r = i && l[i - 1].s === x.s ? l[i - 1].r : i + 1);
     return l;
   }
@@ -338,6 +350,22 @@ function startHost() {
         const mine = Q.ans[id];
         return {s: 'quizr', ok: mine === q[2], none: mine === undefined, good: q[1][q[2]], hdr};
       }
+      case 'pp': {
+        const G = S.pp, q = PROCHE[G.ord[G.i]];
+        if (G.i < 0) return att('Le plus proche gagne : ' + G.ord.length + ' questions. Tape le nombre qui te semble le plus proche ! Les 3 plus proches marquent 3, 2 et 1 points.');
+        if (!q) return att('Le plus proche gagne est terminé ! Regarde la télé.');
+        if (!G.rev) return {s: 'pp', n: G.i + 1, tot: G.ord.length, q: q[0], u: q[2], mine: G.ans[id] ?? null, left: Math.max(0, G.end - Date.now()), hdr};
+        const mine = G.ans[id], pts = (G.pts || {})[id] || 0;
+        return att(`La réponse était ${fmtN(q[1])}${q[2] ? ' ' + q[2] : ''}. ` + (mine === undefined ? 'Pas de réponse.' : `Tu avais dit ${fmtN(mine)}` + (pts ? ` : +${pts} !` : '.')));
+      }
+      case 'vf': {
+        const G = S.vf, q = VF[G.ord[G.i]];
+        if (G.i < 0) return att('Vrai ou faux de Noël : ' + G.ord.length + ' affirmations, ' + VF_MS / 1000 + ' secondes pour chacune. Prépare-toi !');
+        if (!q) return att('Le vrai ou faux est terminé ! Regarde la télé.');
+        if (!G.rev) return {s: 'vf', n: G.i + 1, tot: G.ord.length, q: q[0], mine: G.ans[id] ?? null, left: Math.max(0, G.end - Date.now()), hdr};
+        const mine = G.ans[id];
+        return {s: 'quizr', ok: mine === q[1], none: mine === undefined, good: q[1] ? 'Vrai' : 'Faux', ex: q[2], hdr};
+      }
       case 'esc': {
         const e = S.esc, T = e.T[p.t];
         if (!e.on) return att('Escape game : attendez le signal de départ sur la télé.');
@@ -377,6 +405,8 @@ function startHost() {
     if (m.a === 'ans' && S.view === 'quiz' && S.quiz.i >= 0 && !S.quiz.rev && Date.now() <= S.quiz.end + 800 && Number.isInteger(m.i) && m.i >= 0 && m.i < 4) {
       if (S.quiz.ans[id] === undefined) { S.quiz.ans[id] = m.i; S.quiz.at = S.quiz.at || {}; S.quiz.at[id] = Date.now() - (S.quiz.end - QUIZ_MS); beep(880, .08); autoReveal(); }
     }
+    if (m.a === 'pp' && S.view === 'pp' && S.pp.i >= 0 && !S.pp.rev && Date.now() <= S.pp.end + 800 && typeof m.v === 'number' && Number.isFinite(m.v) && S.pp.ans[id] === undefined) { S.pp.ans[id] = m.v; beep(880, .08); autoReveal(); }
+    if (m.a === 'vf' && S.view === 'vf' && S.vf.i >= 0 && !S.vf.rev && Date.now() <= S.vf.end + 800 && typeof m.v === 'boolean' && S.vf.ans[id] === undefined) { S.vf.ans[id] = m.v; S.vf.at[id] = Date.now() - (S.vf.end - VF_MS); beep(880, .08); autoReveal(); }
     if (m.a === 'code' && S.view === 'esc') tryCode(p.t, m.v, id);
     if (m.a === 'hint' && S.view === 'esc') hint(p.t, id);
     if (m.a === 'ph' && S.view === 'photos' && S.ph.phase === 'ask' && Date.now() <= S.ph.end + 800 && !S.ph.ans[id]
@@ -446,15 +476,15 @@ function startHost() {
     return pick([`🎁 Cette photo a piégé tout le monde ! Au plus près : ${nm(best)} (${ph.ans[best].y}).`, `🕰️ Voyage dans le temps raté… Au plus près : ${nm(best)} (${ph.ans[best].y}).`]);
   }
   // Titre personnel de chaque joueur pour le classement final, d'après ses exploits.
-  const TITLES = [['q', '🧠 As du quiz'], ['px', '📸 Œil de lynx des photos'], ['qf', '⚡ Éclair de Noël'], ['c', '🔐 Briseur de coffres'], ['py', '🗓️ Mémoire d\u2019éléphant'], ['pm', '📅 Gardien du calendrier'], ['h', '💡 Ami des indices']];
+  const TITLES = [['q', '🧠 As du quiz'], ['px', '📸 Œil de lynx des photos'], ['qf', '⚡ Éclair de Noël'], ['c', '🔐 Briseur de coffres'], ['pp', '🎯 As de l\u2019estimation'], ['vf', '✅ Détecteur de vérité'], ['py', '🗓️ Mémoire d\u2019éléphant'], ['pm', '📅 Gardien du calendrier'], ['h', '💡 Ami des indices']];
   const FALLBACK = ['🎄 Esprit de Noël', '⭐ Étoile montante', '🦌 Renne au grand cœur', '🎁 Lutin persévérant', '🍪 Gourmand de biscuits', '❄️ Flocon zen', '🔔 Grelot joyeux', '🧦 Chaussette porte-bonheur'];
   function titles() {
     const ids = ranking().map(x => x.id), out = {};
     for (const [k, t] of TITLES) {
-      const best = ids.filter(id => !out[id] && ((S.P[id].st || {})[k] || 0) > 0).sort((a, b) => S.P[b].st[k] - S.P[a].st[k])[0];
+      const best = ids.filter(id => S.P[id] && !out[id] && ((S.P[id].st || {})[k] || 0) > 0).sort((a, b) => S.P[b].st[k] - S.P[a].st[k])[0];
       if (best) out[best] = t;
     }
-    let i = 0; for (const id of ids) if (!out[id]) out[id] = FALLBACK[i++ % FALLBACK.length];
+    let i = 0; for (const id of ids) if (!out[id]) out[id] = S.P[id] ? FALLBACK[i++ % FALLBACK.length] : '🎁 Renfort surprise';
     return out;
   }
   function qStart(i) { const Q = S.quiz; Q.i = i; Q.rev = false; Q.ans = {}; Q.at = {}; Q.msg = ''; Q.streak = Q.streak || {}; Q.tv = undefined; Q.end = Date.now() + QUIZ_MS; }
@@ -468,6 +498,35 @@ function startHost() {
     if (fast) stat(fast, 'qf');
     Q.msg = quizQuip(q);
     if (Q.tv !== undefined && Q.tv === q[2]) S.teams[Q.turn % 2].b++;
+    beep(990, .2);
+  }
+  // ---------- Le plus proche gagne ----------
+  function ppStart(i) { const G = S.pp; G.i = i; G.rev = false; G.ans = {}; G.pts = {}; G.list = []; G.msg = ''; G.end = Date.now() + PP_MS; }
+  function ppReveal() {
+    const G = S.pp, q = PROCHE[G.ord[G.i]]; if (!q || G.rev) return;
+    G.rev = true;
+    const L = Object.entries(G.ans).filter(([id]) => S.P[id]).map(([id, v]) => ({id, v, d: Math.abs(v - q[1])})).sort((a, b) => a.d - b.d);
+    L.forEach((x, k) => x.r = k && L[k - 1].d === x.d ? L[k - 1].r : k + 1); // rang partagé en cas d'égalité
+    G.pts = {};
+    for (const x of L) { const pt = [0, 3, 2, 1][x.r] || 0; if (pt) { G.pts[x.id] = pt; S.P[x.id].s += pt; } if (x.r === 1) stat(x.id, 'pp'); }
+    G.list = L.map(x => [x.id, x.v]);
+    const best = L.filter(x => x.r === 1).map(x => x.id), exact = L.filter(x => x.d === 0).map(x => x.id);
+    G.msg = !L.length ? '' : exact.length ? `🎯 Dans le mille pour ${list(exact)} : le nombre exact !`
+      : pick([`🎯 Au plus près : ${list(best)}, à ${fmtN(L[0].d)} près !`, `🧭 Meilleure estimation : ${list(best)} (${fmtN(L[0].v)}) !`])
+      + (L.length > 2 && L[L.length - 1].d > L[0].d * 3 ? `  🙈 Le plus loin : ${nm(L[L.length - 1].id)} (${fmtN(L[L.length - 1].v)})` : '');
+    beep(990, .2);
+  }
+  // ---------- Vrai ou faux ----------
+  function vfStart(i) { const G = S.vf; G.i = i; G.rev = false; G.ans = {}; G.at = {}; G.msg = ''; G.end = Date.now() + VF_MS; }
+  function vfReveal() {
+    const G = S.vf, q = VF[G.ord[G.i]]; if (!q || G.rev) return;
+    G.rev = true;
+    for (const [id, a] of Object.entries(G.ans)) if (a === q[1] && S.P[id]) { S.P[id].s++; stat(id, 'vf'); }
+    const ids = online().map(([id]) => id), good = ids.filter(id => G.ans[id] === q[1]).sort((a, b) => (G.at[a] || 0) - (G.at[b] || 0));
+    G.msg = !ids.length ? '' : good.length === ids.length && ids.length > 1 ? pick(['🎉 Tout le monde avait raison !', '🎉 Impossible de vous piéger !'])
+      : !good.length ? pick(['😅 Tout le monde s\u2019est fait avoir !', '🎁 Piège parfait : personne n\u2019a trouvé !'])
+      : good.length === 1 ? `🌟 Une seule bonne réponse : bravo ${nm(good[0])} !`
+      : `⚡ Le plus rapide à avoir raison : ${nm(good[0])} !`;
     beep(990, .2);
   }
   function phStart(i) { const ph = S.ph; ph.i = i; ph.phase = 'ask'; ph.ans = {}; ph.msg = ''; ph.tv = [{}, {}]; ph.end = Date.now() + PH_MS; }
@@ -491,6 +550,9 @@ function startHost() {
     if (S.view === 'quiz' && S.quiz.i >= 0 && !S.quiz.rev && QUIZ[S.quiz.ord[S.quiz.i]]) {
       if (Date.now() >= S.quiz.end || (n && Object.keys(S.quiz.ans).filter(id => S.P[id] && S.P[id].on).length >= n)) { qReveal(); return true; }
     }
+    const allIn = ans => n && Object.keys(ans).filter(id => S.P[id] && S.P[id].on).length >= n;
+    if (S.view === 'pp' && S.pp.i >= 0 && !S.pp.rev && PROCHE[S.pp.ord[S.pp.i]] && (Date.now() >= S.pp.end || allIn(S.pp.ans))) { ppReveal(); return true; }
+    if (S.view === 'vf' && S.vf.i >= 0 && !S.vf.rev && VF[S.vf.ord[S.vf.i]] && (Date.now() >= S.vf.end || allIn(S.vf.ans))) { vfReveal(); return true; }
     if (S.view === 'photos' && S.ph.phase === 'ask' && curPhoto()) {
       if (Date.now() >= S.ph.end || (n && Object.keys(S.ph.ans).filter(id => S.P[id] && S.P[id].on).length >= n)) { phReveal(); return true; }
     }
@@ -528,7 +590,7 @@ function startHost() {
     const main = $('#main');
     const keep = {}; main.querySelectorAll('input[id]:not([type=file]),select[id]').forEach(i => keep[i.id] = i.value);
     const focus = document.activeElement && document.activeElement.id;
-    main.innerHTML = '<div id="fit">' + ({accueil: vAccueil, quiz: vQuiz, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)() + '</div>';
+    main.innerHTML = '<div id="fit">' + ({accueil: vAccueil, quiz: vQuiz, pp: vPP, vf: vVF, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)() + '</div>';
     for (const [k, v] of Object.entries(keep)) { const i = document.getElementById(k); if (i && !i.dataset.fixed) i.value = v; }
     if (focus) { const f = document.getElementById(focus); if (f && /INPUT|SELECT/.test(f.tagName) && f.type !== 'file') f.focus(); }
     if (S.view === 'accueil') drawQR();
@@ -597,11 +659,11 @@ function startHost() {
       </section>
       <section class="card">
         <h2 class="big">Les équipes</h2>
-        <p class="muted">Le score d'une équipe est la somme des scores de ses joueurs. S'il manque un joueur à une équipe, elle reçoit en plus la moyenne de ses joueurs.</p>
+        <p class="muted">Le score d'une équipe est la somme des scores de ses joueurs. S'il manque un joueur à une équipe, le Père Noël 🎅 la complète avec la moyenne de ses joueurs.</p>
         ${[0, 1].map(t => `<div style="margin-top:18px"><div class="row"><span class="dot d${t}"></span>
           <input id="tn${t}" value="${esc(S.teams[t].n)}" data-fixed="1" maxlength="16" aria-label="Nom de l'équipe" style="max-width:240px;font-weight:900">
-          <span class="mid"><b>${tot(t)}</b> pts${bonusT(t) ? ` <span class="muted">(dont +${bonusT(t)} joueur manquant)</span>` : ''}</span></div>
-          <div class="players">${pls(t).map(e => plChip(e) + `<button class="alt" style="min-height:32px;padding:0 10px" data-sw="${e[0]}" title="Changer d'équipe">⇄</button>`).join('') || '<span class="muted">Personne pour l\u2019instant</span>'}</div></div>`).join('')}
+          <span class="mid"><b>${tot(t)}</b> pts${bonusT(t) ? ` <span class="muted">(dont +${bonusT(t)} du Père Noël)</span>` : ''}</span></div>
+          <div class="players">${pls(t).map(e => plChip(e) + `<button class="alt" style="min-height:32px;padding:0 10px" data-sw="${e[0]}" title="Changer d'équipe">⇄</button>`).join('') || '<span class="muted">Personne pour l\u2019instant</span>'}${santas().filter(x => x.t === t).map(x => `<span class="pl wait" title="Moyenne de l\u2019équipe">${esc(x.n)} <span class="muted">${x.s}</span></span>`).join('')}</div></div>`).join('')}
         <div class="row" style="margin-top:28px">
           <button data-go="quiz">Commencer par le quiz</button>
           <button class="alt" data-reset="1">Nouvelle partie (scores à zéro)</button>
@@ -628,7 +690,7 @@ function startHost() {
       <p class="mid">${Q.ord.length} questions. Chaque question dure ${QUIZ_MS / 1000} secondes, avec le chrono sur la télé et sur les téléphones. Bonne réponse : 1 point. La réponse s'affiche à la fin du chrono, ou dès que tout le monde a répondu.</p>
       <button data-qgo="1">Lancer le quiz</button></section>`;
     if (!q) return `<section class="card"><h2 class="big">Quiz terminé !</h2>
-      <div class="row"><button data-fx="Fin du quiz" data-fxk="quiz">Afficher le classement provisoire</button><button class="alt" data-go="esc">Jeu suivant : escape game</button><button class="alt" data-qrestart="1">Recommencer le quiz</button></div></section>`;
+      <div class="row"><button data-fx="Fin du quiz" data-fxk="quiz">Afficher le classement provisoire</button><button class="alt" data-go="pp">Jeu suivant : le plus proche</button><button class="alt" data-qrestart="1">Recommencer le quiz</button></div></section>`;
     const n = online().length, a = Object.keys(Q.ans).length, turnT = Q.turn % 2;
     const who = n ? `<span class="tag">${a} / ${n} réponses</span>` : `<span class="tag" style="background:var(--t${turnT});color:#fff">Au tour de l'équipe ${esc(S.teams[turnT].n)}</span>`;
     const tag = n || Q.rev ? 'div' : 'button';
@@ -648,6 +710,50 @@ function startHost() {
       </div></section>`;
   }
 
+  function vPP() {
+    const G = S.pp, q = PROCHE[G.ord[G.i]];
+    if (G.i < 0) return `<section class="card"><h2 class="big">Le plus proche gagne</h2>
+      <p class="mid">${G.ord.length} questions dont la réponse est un nombre. Chacun tape son estimation sur son téléphone, en ${PP_MS / 1000} secondes. Le plus proche marque 3 points, le 2e 2 points, le 3e 1 point (égalité : mêmes points).</p>
+      <button data-ppgo="1">Lancer le plus proche</button></section>`;
+    if (!q) return `<section class="card"><h2 class="big">Le plus proche, c\u2019est fini !</h2>
+      <div class="row"><button data-fx="Fin du plus proche" data-fxk="pp">Afficher le classement provisoire</button><button class="alt" data-go="vf">Jeu suivant : vrai ou faux</button><button class="alt" data-pprestart="1">Recommencer</button></div></section>`;
+    const n = online().length, a = Object.keys(G.ans).length;
+    const chips = G.rev ? G.list.map(([id, v]) => { const p = S.P[id] || {}, pt = (G.pts || {})[id]; return `<span class="pl ${pt ? 'yes' : ''}"><span class="dot d${p.t}"></span>${esc(p.n || '?')} : <b>${fmtN(v)}</b>${pt ? ` +${pt}` : ''}</span>`; }).join('') : '';
+    return `<section class="card">
+      <div class="row"><span class="tag">Question ${G.i + 1} / ${G.ord.length}</span>${n ? `<span class="tag">${a} / ${n} réponses</span>` : ''}
+        ${G.rev ? '' : `<span class="chrono" id="ppt" style="margin-left:auto">${Math.max(0, Math.ceil((G.end - Date.now()) / 1000))}</span>`}</div>
+      <p class="big" style="margin:18px 0 0">${esc(q[0])}</p>
+      ${G.rev ? `<p class="ppans">${fmtN(q[1])}${q[2] ? ` <small>${esc(q[2])}</small>` : ''}</p><p class="mid" style="margin-top:6px">${esc(q[3] || '')}</p>
+        <div class="players" style="margin-top:12px">${chips || '<span class="muted">Aucune réponse.</span>'}</div>` : ''}
+      ${G.rev && G.msg ? `<p class="quip">${esc(G.msg)}</p>` : ''}${n && !G.rev ? status(G.ans, false) : ''}
+      <div class="row" style="margin-top:20px">
+        ${G.rev ? `<button data-ppnext="1">${G.i + 1 < G.ord.length ? 'Question suivante' : 'Terminer le jeu'}</button>` : `<button class="alt" data-pprev="1">Révéler maintenant</button>${n ? '' : '<span class="mid">Sans téléphones : donnez les points avec le bouton Corrections.</span>'}`}
+      </div></section>`;
+  }
+  function vVF() {
+    const G = S.vf, q = VF[G.ord[G.i]];
+    if (G.i < 0) return `<section class="card"><h2 class="big">Vrai ou faux de Noël</h2>
+      <p class="mid">${G.ord.length} affirmations étonnantes. Vrai ou faux ? ${VF_MS / 1000} secondes pour répondre sur le téléphone. Bonne réponse : 1 point.</p>
+      <button data-vfgo="1">Lancer le vrai ou faux</button></section>`;
+    if (!q) return `<section class="card"><h2 class="big">Vrai ou faux terminé !</h2>
+      <div class="row"><button data-fx="Fin du vrai ou faux" data-fxk="vf">Afficher le classement provisoire</button><button class="alt" data-go="esc">Jeu suivant : escape game</button><button class="alt" data-vfrestart="1">Recommencer</button></div></section>`;
+    const n = online().length, a = Object.keys(G.ans).length;
+    const box = (v, cls, ic, lbl) => {
+      const st = G.rev ? (q[1] === v ? 'good' : 'dim') : '';
+      const voters = G.rev ? pls().filter(([id]) => G.ans[id] === v).map(([, p]) => esc(p.n)).join(', ') : '';
+      return `<div class="opt ${cls} ${st}"><i>${ic}</i><span>${lbl}${voters ? `<br><small style="font-size:16px;opacity:.9">${voters}</small>` : ''}</span></div>`;
+    };
+    return `<section class="card">
+      <div class="row"><span class="tag">Affirmation ${G.i + 1} / ${G.ord.length}</span>${n ? `<span class="tag">${a} / ${n} réponses</span>` : ''}
+        ${G.rev ? '' : `<span class="chrono" id="vft" style="margin-left:auto">${Math.max(0, Math.ceil((G.end - Date.now()) / 1000))}</span>`}</div>
+      <p class="big" style="margin:18px 0 0">${esc(q[0])}</p>
+      <div class="vf2">${box(true, 'ovt', '✓', 'Vrai')}${box(false, 'ovf', '✗', 'Faux')}</div>
+      ${G.rev ? `<p class="mid" style="margin-top:14px"><b>${esc(q[2] || '')}</b></p>` : ''}
+      ${G.rev && G.msg ? `<p class="quip">${esc(G.msg)}</p>` : ''}${n ? status(G.ans, G.rev) : ''}
+      <div class="row" style="margin-top:20px">
+        ${G.rev ? `<button data-vfnext="1">${G.i + 1 < G.ord.length ? 'Affirmation suivante' : 'Terminer le jeu'}</button>` : `<button class="alt" data-vfrev="1">Révéler maintenant</button>`}
+      </div></section>`;
+  }
   function vEsc() {
     const e = S.esc, N = ENIGMES.length;
     if (!e.on) return `<section class="card"><h2 class="big">Le Grinch a volé la hotte du Père Noël !</h2>
@@ -734,13 +840,13 @@ function startHost() {
 
   function vFinal() {
     const a = tot(0), b = tot(1), w = a === b ? -1 : a > b ? 0 : 1, R = ranking(), TT = titles();
-    return `${DEMO ? '<p class="mid" style="margin:0 0 16px">Démo avec 8 joueurs fictifs : lancez le classement provisoire (fin d\u2019un jeu) ou la grande révélation finale (après les 3 jeux). Montez le son.</p>' : ''}<div class="grid2">
+    return `${DEMO ? '<p class="mid" style="margin:0 0 16px">Démo avec 8 joueurs fictifs : lancez le classement provisoire (fin d\u2019un jeu) ou la grande révélation finale (après les 5 jeux). Montez le son.</p>' : ''}<div class="grid2">
       <section class="card">
         <h2 class="big">Classement des équipes</h2>
         ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(TL(t))}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
-        <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(S.teams[t].n) + ' reçoit +' + bonusT(t) + ' pour le joueur manquant').join(', ')}` : ''}.</p>
+        <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(TL(t)) + ' : +' + bonusT(t) + ' du Père Noël (moyenne de l\u2019équipe)').join(', ')}` : ''}.</p>
         <div class="row" style="margin-top:12px"><button data-grand="1">Grande révélation finale</button><button class="alt" data-fx="Point d\u2019étape">Classement provisoire</button></div>
-        <p class="muted">Jeux terminés : ${['quiz', 'esc', 'photos'].filter(k => (S.done || {})[k]).length} sur 3.</p>
+        <p class="muted">Jeux terminés : ${GAMES.filter(k => (S.done || {})[k]).length} sur ${GAMES.length}.</p>
       </section>
       <section class="card">
         <h2 class="big">Classement individuel</h2>
@@ -756,7 +862,7 @@ function startHost() {
   }
   function celebrate(title, key) {
     if (key) { S.done = S.done || {}; S.done[key] = true; }
-    const allDone = ['quiz', 'esc', 'photos'].every(k => (S.done || {})[k]);
+    const allDone = GAMES.every(k => (S.done || {})[k]);
     S.fx = {title, at: Date.now()}; save(); push();
     const old = $('#fx'); if (old) old.remove();
     const R = ranking(), top = R.slice(0, 3), rest = R.slice(3);
@@ -828,7 +934,7 @@ function startHost() {
     const m = document.createElement('div'); m.id = 'cfm'; m.className = 'modal';
     m.innerHTML = `<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="cft" aria-describedby="cfd">
       <h2 class="big" id="cft" style="margin-top:0">⚠️ Lancer la grande révélation finale ?</h2>
-      <p class="mid" id="cfd">La cinématique (environ 30 secondes, avec musique) dévoile le classement final à toute la famille, sur la télé et sur les téléphones. À lancer seulement après les 3 jeux.</p>
+      <p class="mid" id="cfd">La cinématique (environ 30 secondes, avec musique) dévoile le classement final à toute la famille, sur la télé et sur les téléphones. À lancer seulement après les 5 jeux.</p>
       <div class="row" style="margin-top:18px"><button data-cfgo="1" class="fxgo">Oui, lancer la révélation</button><button data-cfno="1" class="alt">Annuler</button></div></div>`;
     document.body.appendChild(m);
     const close = () => { m.remove(); document.removeEventListener('keydown', onKey); };
@@ -850,16 +956,18 @@ function startHost() {
     // Chronologie (ms)
     const NM = 1250, T = {once: 0, title: 5500, table: 12500, names: 15000};
     T.garland = T.names + names.length * NM; T.kids = T.garland + 2600; T.kid0 = T.kids + 2400; T.kidsLine = T.kid0 + kids.length * 2000 + 600;
-    T.games = T.kidsLine + 5600; T.g1 = T.games + 2600; T.g2 = T.g1 + 5600; T.g3 = T.g2 + 5600; T.teams = T.g3 + 5800; T.end = T.teams + 6500; T.btn = T.end + 3500;
+    T.games = T.kidsLine + 5600; T.g = [0, 1, 2, 3, 4].map(k => T.games + 2600 + k * 4300); T.teams = T.g[4] + 5200; T.end = T.teams + 6500; T.btn = T.end + 3500;
     S.fx = {title: 'Générique', intro: true, until: Date.now() + T.btn}; save(); push();
     const cue = ms => ms < T.table ? 0 : ms < T.kids ? 1 : ms < T.kidsLine ? 0 : ms < T.games ? 1 : ms < T.teams ? 2 : 3;
     stopIntro = noelIntroOn() ? introMusic(cue, T.btn + 25000) : null;
     const stars = Array.from({length: 90}, () => `<b style="left:${Math.random() * 100}%;top:${Math.random() * 80}%;animation-delay:${Math.random() * 3}s;transform:scale(${.3 + Math.random()})"></b>`).join('');
     const flakes = Array.from({length: 55}, () => `<i style="left:${Math.random() * 100}%;font-size:${8 + Math.random() * 24}px;animation-duration:${8 + Math.random() * 10}s;animation-delay:${-Math.random() * 14}s">\u2745</i>`).join('');
     const games = [
-      ['🎄', 'Épreuve 1', 'Le Quiz de Noël', `${QUIZ_NB_TXT()} questions, ${QUIZ_MS / 1000} secondes pour répondre sur ton téléphone. Le plus rapide brille, le plus juste gagne.`],
-      ['🔐', 'Épreuve 2', 'L\u2019Escape game', `Le Grinch a volé la hotte ! Ouvrez les ${ENIGMES.length} coffres en équipe… et gare aux mauvais codes.`],
-      ['📸', 'Épreuve 3', 'Les photos de famille', 'Une photo de nos souvenirs : en quelle année ? Quel mois ? L\u2019épreuve décisive !']];
+      ['🎄', 'Épreuve 1', 'Le Quiz de Noël', `${QUIZ_NB_TXT()} questions, ${QUIZ_MS / 1000} secondes chacune. Le plus juste gagne\u00a0!`],
+      ['🎯', 'Épreuve 2', 'Le plus proche gagne', 'Un nombre à deviner\u00a0: les plus proches raflent les points.'],
+      ['✅', 'Épreuve 3', 'Vrai ou faux', 'Des anecdotes étonnantes. Vrai ou faux\u00a0? Répondez vite\u00a0!'],
+      ['🔐', 'Épreuve 4', 'L\u2019Escape game', `Le Grinch a volé la hotte\u00a0! Ouvrez les ${ENIGMES.length} coffres en équipe.`],
+      ['📸', 'Épreuve 5', 'Les photos de famille', 'Quelle année\u00a0? Quel mois\u00a0? L\u2019épreuve décisive\u00a0!']];
     const o = document.createElement('div'); o.id = 'gen'; o.className = 'fx gr gen';
     o.innerHTML = `<div class="aurora"><span></span><span></span><span></span></div><div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div><div class="fwl"></div>
       <button class="genskip" data-genskip="1">Passer ⏭</button>
@@ -871,7 +979,7 @@ function startHost() {
       <div class="sc" data-s="kids"><p class="gl1">Et puis il y a les plus petits lutins de la famille…</p>
         <div class="kids">${kids.map((k, i) => `<div class="kid" data-kid="${i}"><span class="kstar">⭐</span><b>${esc(k.nom || k)}</b></div>`).join('')}</div>
         <p class="gl2 late" data-k="kidsline">Trop petits pour jouer… et cette année, une nouvelle étoile a rejoint la famille pour son premier Noël ✨</p></div>
-      <div class="sc" data-s="games"><p class="gl1">Ce soir, trois épreuves vous attendent</p>
+      <div class="sc" data-s="games"><p class="gl1">Ce soir, cinq épreuves vous attendent</p>
         <div class="gcards">${games.map(([ic, ep, ti, tx], i) => `<div class="gcard" data-g="${i}"><span class="gic">${ic}</span><small>${ep}</small><b>${ti}</b><p>${esc(tx)}</p></div>`).join('')}</div></div>
       <div class="sc" data-s="teams"><p class="gl1">Deux équipes. Une seule couronne.</p>
         <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" style="--c:var(--t${t})"><span style="font-size:clamp(28px,3.4vw,54px)">${esc(TL(t))}</span></div>`).join('<em>VS</em>')}</div>
@@ -902,7 +1010,7 @@ function startHost() {
     kids.forEach((_, i) => at(T.kid0 + i * 2000, () => show(`[data-kid="${i}"]`)));
     at(T.kidsLine, () => show('[data-k=kidsline]'));
     at(T.games, () => scene('games'));
-    [T.g1, T.g2, T.g3].forEach((ms, i) => at(ms, () => { o.querySelectorAll('.gcard').forEach((c, k) => { c.classList.toggle('on', k <= i); c.classList.toggle('cur', k === i); }); }));
+    T.g.forEach((ms, i) => at(ms, () => { o.querySelectorAll('.gcard').forEach((c, k) => { c.classList.toggle('on', k <= i); c.classList.toggle('cur', k === i); }); }));
     at(T.teams, () => { scene('teams'); burst(4, true); });
     at(T.end, () => { scene('end'); burst(10, true); confetti(); setTimeout(confetti, 2000); });
     at(T.btn, () => show('[data-k=btn]'));
@@ -935,7 +1043,7 @@ function startHost() {
     o.innerHTML = `<div class="aurora"><span></span><span></span><span></span></div><div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>${sleigh}<div class="fwl"></div>
       <div class="fxin">
         <h2 class="fest grt">La grande révélation</h2>
-        <p class="fxsub grs">Après 3 jeux, voici le classement final…</p>
+        <p class="fxsub grs">Après 5 jeux, voici le classement final…</p>
         <div class="grrest">${rest.map(x => `<span class="gs"><b>${x.r}e</b> ${esc(x.n)} · ${x.s}<small class="fxtm" style="--c:var(--t${x.t})">${esc(S.teams[x.t].n)}</small><small class="ttl">${esc(TT[x.id] || '')}</small></span>`).join('')}</div>
         <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxtm" style="--c:var(--t${top[i].t})">${esc(S.teams[top[i].t].n)}</span><span class="ttl">${esc(TT[top[i].id] || '')}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
         <p class="grchamp gs" data-k="champ">${top[0] ? (top.filter(x => x.r === 1).map(x => esc(x.n)).join(' et ')) + (top.filter(x => x.r === 1).length > 1 ? ' remportent Noël !' : ' remporte Noël !') : ''}</p>
@@ -988,6 +1096,8 @@ function startHost() {
       if (left !== lastLeft) { if (left <= 5 && left > 0) beep(620, .06); lastLeft = left; } };
     if (S.view === 'quiz') cd($('#qt'), S.quiz.end);
     if (S.view === 'photos') cd($('#pht'), S.ph.end);
+    if (S.view === 'pp') cd($('#ppt'), S.pp.end);
+    if (S.view === 'vf') cd($('#vft'), S.vf.end);
     if (S.view === 'esc' && S.esc.on) for (const t of [0, 1]) {
       const T = S.esc.T[t], hb = document.getElementById('eh' + t);
       if (hb) { const left = Math.ceil((HINT_MS - (Date.now() - T.since)) / 1000); hb.disabled = left > 0; hb.textContent = left > 0 ? `Indice dans ${left} s` : 'Indice (−1 point)'; }
@@ -1033,6 +1143,16 @@ function startHost() {
     else if (d.qrev) { qReveal(); }
     else if (d.qnext) { S.quiz.turn++; if (S.quiz.i + 1 < S.quiz.ord.length) qStart(S.quiz.i + 1); else { S.quiz.i++; } }
     else if (d.qrestart) { S.quiz = newQuiz(); }
+    // Le plus proche
+    else if (d.ppgo) { ppStart(0); }
+    else if (d.pprev) { ppReveal(); }
+    else if (d.ppnext) { if (S.pp.i + 1 < S.pp.ord.length) ppStart(S.pp.i + 1); else S.pp.i++; }
+    else if (d.pprestart) { S.pp = newPP(); }
+    // Vrai ou faux
+    else if (d.vfgo) { vfStart(0); }
+    else if (d.vfrev) { vfReveal(); }
+    else if (d.vfnext) { if (S.vf.i + 1 < S.vf.ord.length) vfStart(S.vf.i + 1); else S.vf.i++; }
+    else if (d.vfrestart) { S.vf = newVF(); }
     // Escape
     else if (d.estart) { S.esc = newEsc(); S.esc.on = true; S.esc.start = Date.now(); S.esc.T.forEach(T => T.since = S.esc.start); }
     else if (d.ehint) { hint(+d.ehint); }
@@ -1224,9 +1344,10 @@ function startPhone(code) {
     const head = `<div class="ph-h"><div><b style="font-size:20px">${esc(h.n)}</b><br><span class="dot d${h.t}"></span> ${esc(h.team)} · ${h.s ?? '?'} pt${h.s > 1 ? 's' : ''}</div>
       <div style="text-align:right;font-weight:900">${esc((h.tn || [])[0])} ${h.ts ? h.ts[0] : '?'}<br>${esc((h.tn || [])[1])} ${h.ts ? h.ts[1] : '?'}</div></div>`;
     let body = '';
+    const TIMED = ['quiz', 'ph', 'pp', 'vf'];
     const ck = s.s + ':' + s.n;
-    if ((s.s === 'quiz' || s.s === 'ph') && ck !== cKey) { cKey = ck; cEnd = Date.now() + (s.left || 0); }
-    const over = (s.s === 'quiz' || s.s === 'ph') && Date.now() >= cEnd;
+    if (TIMED.includes(s.s) && ck !== cKey) { cKey = ck; cEnd = Date.now() + (s.left || 0); }
+    const over = TIMED.includes(s.s) && Date.now() >= cEnd;
     const chrono = `<div class="chrono" id="pc" aria-live="off">${Math.max(0, Math.ceil((cEnd - Date.now()) / 1000))}</div>`;
     if (s.s === 'quiz') {
       const lock = s.mine >= 0 || over;
@@ -1234,7 +1355,14 @@ function startPhone(code) {
         ${s.mine >= 0 ? `<p class="mid okc">Réponse envoyée : ${'ABCD'[s.mine]}. Attends la révélation !</p>` : over ? `<p class="mid err">Temps écoulé !</p>` : ''}</div>
         <div class="opts">${(s.o || []).map((o, i) => `<button class="opt o${i} ${s.mine >= 0 && s.mine !== i ? 'dim' : ''}" data-a="${i}" ${lock ? 'disabled' : ''}><i>${'ABCD'[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>`;
     } else if (s.s === 'quizr') {
-      body = `<div class="card" style="text-align:center"><p class="big ${s.ok ? 'okc' : 'err'}">${s.ok ? 'Bonne réponse ! +1' : s.none ? 'Pas de réponse…' : 'Raté !'}</p><p class="mid">La réponse était : <b>${esc(s.good)}</b></p></div>`;
+      body = `<div class="card" style="text-align:center"><p class="big ${s.ok ? 'okc' : 'err'}">${s.ok ? 'Bonne réponse ! +1' : s.none ? 'Pas de réponse…' : 'Raté !'}</p><p class="mid">La réponse était : <b>${esc(s.good)}</b></p>${s.ex ? `<p class="mid">${esc(s.ex)}</p>` : ''}</div>`;
+    } else if (s.s === 'pp' || s.s === 'vf') {
+      const head2 = `<div class="row" style="justify-content:space-between;align-items:center"><span class="tag">${s.s === 'pp' ? 'Question' : 'Affirmation'} ${s.n} / ${s.tot}</span>${chrono}</div>`;
+      const sent = s.s === 'pp' ? (s.mine !== null ? fmtN(s.mine) + (s.u ? ' ' + esc(s.u) : '') : '') : (s.mine !== null ? (s.mine ? 'Vrai' : 'Faux') : '');
+      body = `<div class="card">${head2}<p class="mid"><b>${esc(s.q)}</b></p>` + (sent ? `<p class="mid okc" style="text-align:center">Réponse envoyée : <b>${sent}</b>. Attends la révélation sur la télé !</p></div>`
+        : over ? `<p class="big err" style="text-align:center">Temps écoulé !</p></div>`
+        : s.s === 'pp' ? `<form id="ppf"><input id="ppv" inputmode="decimal" placeholder="Ton nombre${s.u ? ' (' + esc(s.u) + ')' : ''}" autocomplete="off" style="font-size:26px;text-align:center"><button type="submit" style="width:100%;margin-top:10px">Valider</button></form></div>`
+        : `</div><div class="vf2"><button class="opt ovt" data-vf="1"><i>✓</i><span>Vrai</span></button><button class="opt ovf" data-vf="0"><i>✗</i><span>Faux</span></button></div>`);
     } else if (s.s === 'esc') {
       const key = s.k + ':' + s.hs;
       if (key !== hintKey) { hintKey = key; hintAt = Date.now() + (s.hw || 0); }
@@ -1266,9 +1394,12 @@ function startPhone(code) {
     } else {
       body = `<div class="card"><p class="mid">${esc(s.msg)}</p></div>`;
     }
-    const keep = $('#cv') ? $('#cv').value : '';
+    const keep = $('#cv') ? $('#cv').value : '', keepPP = $('#ppv') ? $('#ppv').value : '';
     app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p><div class="credit"><b>Noël Moulin</b> 2026</div></div>`;
     if ($('#cv')) $('#cv').value = keep;
+    if ($('#ppv')) { $('#ppv').value = keepPP; }
+    if ($('#ppf')) $('#ppf').onsubmit = e => { e.preventDefault(); const v = parseFloat($('#ppv').value.replace(/[\s\u00a0]/g, '').replace(',', '.')); if (!Number.isFinite(v) || Date.now() >= cEnd) return; send({a: 'pp', v}); if (navigator.vibrate) navigator.vibrate(40); };
+    app.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { if (Date.now() >= cEnd) return; send({a: 'vf', v: b.dataset.vf === '1'}); if (navigator.vibrate) navigator.vibrate(40); });
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cv').value.trim(); if (v) { send({a: 'code', v: v.slice(0, 30)}); $('#cv').value = ''; } };
     if ($('#hb')) { $('#hb').onclick = () => send({a: 'hint'}); hintTick(); }

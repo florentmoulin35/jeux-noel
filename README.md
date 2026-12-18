@@ -34,11 +34,13 @@ Tout s'adapte à la taille de l'écran : aucune page ne demande de faire défile
 
 
 1. Branche le PC à la télé, ouvre l'adresse de la page dans Chrome, clique **Plein écran**.
-2. **Code administrateur.** À la première ouverture, la page demande de créer un code (4 caractères minimum). Seul ce code permet de lancer les jeux, les classements et de faire des corrections. Il est redemandé à chaque nouvel onglet. Le bouton **Verrouiller** bloque les commandes du PC (la télé reste affichée et les téléphones continuent de jouer). En cas d'oubli, **Code oublié ?** efface le code et la partie en cours.
+2. **Code administrateur.** À la première ouverture, la page demande de créer un code (4 caractères minimum). Seul ce code permet de lancer les jeux, les classements et de faire des corrections. Il est redemandé à chaque nouvel onglet. S'il manque un joueur dans une équipe, **le Père Noël 🎅** la complète automatiquement avec la moyenne de ses coéquipiers. Le bouton **Verrouiller** bloque les commandes du PC (la télé reste affichée et les téléphones continuent de jouer). En cas d'oubli, **Code oublié ?** efface le code et la partie en cours.
 3. Onglet **🎬 Générique** (à lancer quand tout le monde est installé, son monté) : environ 70 secondes en musique qui présentent la famille, les trois épreuves et les deux équipes. **Passer** ou la touche Échap l'arrête. Les téléphones affichent « regarde la télé ».
 4. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer. Un joueur sans téléphone peut être ajouté à la main.
 5. Les jeux ne démarrent que quand l'administrateur clique sur leur bouton de lancement :
    - **Quiz** : 30 secondes par question, chrono visible sur la télé et sur les téléphones. La télé montre en direct qui a répondu (✓) et qui n'a pas encore répondu (…). La réponse s'affiche à la fin des 30 s, ou dès que tout le monde a répondu. L'administrateur passe à la question suivante.
+   - **Le plus proche gagne** : 5 questions dont la réponse est un nombre, 30 secondes. Le plus proche marque 3 points, le 2e 2 points, le 3e 1 point.
+   - **Vrai ou faux** : 10 affirmations, 15 secondes chacune, 1 point par bonne réponse.
    - **Escape game** : pas de chrono. Le bouton indice s'active 30 s après l'arrivée sur un coffre. Après un mauvais code, l'équipe est bloquée 10 s.
    - **Photos** : la liste des photos est cachée pour ne rien dévoiler ; le bouton **Ajouter ou modifier les photos** redemande le code administrateur. 30 secondes par photo pour choisir l'année et le mois, puis plus aucune réponse n'est acceptée. La date s'affiche dès la fin du chrono, ou dès que tout le monde a répondu. La photo reste affichée : l'administrateur passe à la suivante quand il veut.
 6. À la fin de chaque jeu, l'administrateur lance le **classement provisoire** (bouton en fin de jeu, ou onglet **Classement provisoire** à tout moment) : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
@@ -65,4 +67,4 @@ Sur le PC qui sera branché à la télé, ouvre l'onglet **Photos de famille** �
 
 ## Personnaliser
 
-Les questions du quiz et les énigmes de l'escape game sont dans `data.js` (avec le nombre de questions `QUIZ_NB` et le délai avant l'indice `INDICE_DELAI`, les chronos `QUIZ_CHRONO` et `PHOTO_CHRONO`) : modifie ou ajoute des lignes en gardant le même format. Les prénoms du générique (joueurs et petits) sont dans `FAMILLE`, à la fin de `data.js`.
+Les questions du quiz, du plus proche (`PROCHE`), du vrai ou faux (`VF`) et les énigmes de l'escape game sont dans `data.js` (avec le nombre de questions `QUIZ_NB` et le délai avant l'indice `INDICE_DELAI`, les chronos `QUIZ_CHRONO` et `PHOTO_CHRONO`) : modifie ou ajoute des lignes en gardant le même format. Les prénoms du générique (joueurs et petits) sont dans `FAMILLE`, à la fin de `data.js`.
