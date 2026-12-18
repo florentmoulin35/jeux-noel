@@ -848,7 +848,7 @@ function startHost() {
     ['#gen', '#fx', '#gr'].forEach(i => { const e = $(i); if (e) e.remove(); });
     if (stopIntro) stopIntro(); if (stopMusic) stopMusic();
     // Chronologie (ms)
-    const NM = 1700, T = {once: 0, title: 5500, table: 12500, names: 15000};
+    const NM = 1250, T = {once: 0, title: 5500, table: 12500, names: 15000};
     T.garland = T.names + names.length * NM; T.kids = T.garland + 2600; T.kid0 = T.kids + 2400; T.kidsLine = T.kid0 + kids.length * 2000 + 600;
     T.games = T.kidsLine + 5600; T.g1 = T.games + 2600; T.g2 = T.g1 + 5600; T.g3 = T.g2 + 5600; T.teams = T.g3 + 5800; T.end = T.teams + 6500; T.btn = T.end + 3500;
     S.fx = {title: 'Générique', intro: true, until: Date.now() + T.btn}; save(); push();
@@ -876,7 +876,7 @@ function startHost() {
       <div class="sc" data-s="teams"><p class="gl1">Deux équipes. Une seule couronne.</p>
         <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" style="--c:var(--t${t})"><span style="font-size:clamp(28px,3.4vw,54px)">${esc(TL(t))}</span></div>`).join('<em>VS</em>')}</div>
         <p class="gl2">Scanne le QR code, tape ton prénom… et que les meilleurs gagnent !</p></div>
-      <div class="sc" data-s="end"><h2 class="gbig" style="font-size:clamp(46px,7.5vw,120px)">Que la magie de Noël commence !</h2>
+      <div class="sc" data-s="end"><h2 class="gbig" style="white-space:nowrap;font-size:clamp(36px,5.2vw,100px)">Que la magie de Noël commence !</h2>
         <p class="gl2">${esc((FA.titre || 'Noël') + ' ' + (FA.annee || ''))}</p>
         <div class="row late" data-k="btn" style="justify-content:center;margin-top:4vh"><button class="fxgo" data-genclose="1">C\u2019est parti !</button><button class="alt" data-genre="1">Revoir le générique</button></div></div>`;
     document.body.appendChild(o);
