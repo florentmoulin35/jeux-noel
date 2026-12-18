@@ -154,6 +154,79 @@ function noelMusic(cue, maxMs) {
   return stop;
 }
 
+// Musique originale du générique : valse en fa majeur (boîte à musique, cordes, grelots, cuivres).
+// cue(ms) donne l'intensité : 0 boîte à musique seule, 1 + nappe et basse, 2 + valse et grelots, 3 + cuivres.
+function introMusic(cue, maxMs) {
+  let ctx;
+  try { ctx = audio = audio || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume && ctx.resume(); } catch (e) { return () => {}; }
+  const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+  master.gain.setTargetAtTime(.85, ctx.currentTime, .6);
+  // petite réverbération (échos) pour l'ambiance
+  const dl = ctx.createDelay(); dl.delayTime.value = .29; const fb = ctx.createGain(); fb.gain.value = .32; const wet = ctx.createGain(); wet.gain.value = .35;
+  dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(master);
+  const bus = ctx.createGain(); bus.connect(master); bus.connect(dl);
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+  const noise = ctx.createBuffer(1, ctx.sampleRate * .3, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const env = (g, t, a, v, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+  const osc = (type, f, t, a, v, dec, filt) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; env(g, t, a, v, dec);
+    if (filt) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = filt; o.connect(lp); lp.connect(g); } else o.connect(g);
+    g.connect(bus); o.start(t); o.stop(t + a + dec + .05);
+  };
+  const box = (m, t, v) => { osc('sine', hz(m), t, .004, v, 1.8); osc('sine', hz(m) * 3.01, t, .002, v * .18, .35); osc('sine', hz(m) * 5.2, t, .002, v * .05, .15); };
+  const pad = (m, t, v, d) => { osc('triangle', hz(m), t, .5, v, d); osc('sawtooth', hz(m) * 1.003, t, .6, v * .25, d, 1200); };
+  const sleigh = (t, v) => { const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7500; s.connect(hp); hp.connect(g); g.connect(bus); env(g, t, .004, v, .08); s.start(t); s.stop(t + .14); };
+  const timp = (t, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(52, t + .3); env(g, t, .006, v, .5); o.connect(g); g.connect(bus); o.start(t); o.stop(t + .6); };
+  // Thème A et B (8 mesures à 3 temps), accords et basse ; [note MIDI, durée en temps]
+  const F = [53, 57, 60], Dm = [50, 53, 57], Bb = [46, 50, 53], C = [48, 52, 55], Am = [45, 48, 52];
+  const A = {ch: [F, Dm, Bb, C, F, Am, [Bb, C], F], bass: [41, 38, 46, 48, 41, 45, 46, 41],
+    mel: [[[72, 1], [77, 2]], [[76, 1], [74, 1], [69, 1]], [[70, 1], [74, 1], [77, 1]], [[76, 3]], [[72, 1], [77, 1], [81, 1]], [[79, 1], [76, 1], [72, 1]], [[74, 1], [77, 1], [76, 1]], [[77, 3]]]};
+  const B = {ch: [Bb, C, Am, Dm, Bb, C, [Bb, C], F], bass: [46, 48, 45, 38, 46, 48, 46, 41],
+    mel: [[[74, 2], [77, 1]], [[79, 2], [76, 1]], [[72, 2], [76, 1]], [[74, 3]], [[70, 1], [74, 1], [77, 1]], [[79, 1], [81, 1], [79, 1]], [[77, 1], [76, 1], [74, 1]], [[77, 3]]]};
+  const SEQ = [A, A, B, A, A];
+  const BEAT = 60 / 92, BAR = BEAT * 3, t0 = ctx.currentTime + .15, ms0 = performance.now() + 150;
+  let next = 0, stopped = false;
+  const tick = () => {
+    if (stopped) return;
+    while (t0 + next * BAR < ctx.currentTime + .7) {
+      const bt = t0 + next * BAR, sec = SEQ[Math.floor(next / 8)];
+      if (!sec) { // coda : accord final et cascade de clochettes
+        [41, 53, 57, 60, 65, 69, 72].forEach((m, i) => { pad(m, bt, .05, BAR * 3); box(m + 12, bt + i * .09, .07); });
+        timp(bt, .5); next = 1e9; break;
+      }
+      const b = next % 8, lvl = cue(next * BAR * 1000), ch = sec.ch[b], split = Array.isArray(ch[0]);
+      const chords = split ? ch : [ch];
+      // boîte à musique : arpège doux
+      for (let i = 0; i < 3; i++) { const c = chords[split && i >= 2 ? 1 : 0]; box(c[i % 3] + 24, bt + i * BEAT + BEAT / 2, lvl ? .035 : .05); }
+      // mélodie
+      let p = 0;
+      for (const [m, d] of sec.mel[b]) {
+        const t = bt + p * BEAT;
+        box(m, t, lvl >= 2 ? .16 : .13);
+        if (lvl >= 2) box(m + 12, t, .04);
+        if (lvl >= 3) { osc('sawtooth', hz(m - 12), t, .05, .07, d * BEAT * .95, 1600); osc('square', hz(m), t, .04, .025, d * BEAT * .9, 2200); }
+        p += d;
+      }
+      if (lvl >= 1) {
+        chords.forEach((c, k) => c.forEach(m => pad(m, bt + k * BAR * 2 / 3, .028, (split ? BAR * 2 / 3 : BAR) + .2)));
+        osc('triangle', hz(sec.bass[b] - (lvl >= 2 ? 0 : 0)), bt, .01, .2, BEAT * 1.4);
+      }
+      if (lvl >= 2) {
+        // valse : basse sur 1, accord pincé sur 2 et 3, grelots
+        [1, 2].forEach(i => chords[split && i >= 2 ? 1 : 0].forEach(m => osc('triangle', hz(m + 12), bt + i * BEAT, .005, .045, .25)));
+        for (let i = 0; i < 6; i++) sleigh(bt + i * BEAT / 2, i % 2 ? .03 : .06);
+      }
+      if (lvl >= 3) timp(bt, b % 2 ? .3 : .45);
+      next++;
+    }
+    if (performance.now() - ms0 > maxMs) { stop(); return; }
+    setTimeout(tick, 120);
+  };
+  function stop() { if (stopped) return; stopped = true; master.gain.setTargetAtTime(0.0001, ctx.currentTime, .8); setTimeout(() => master.disconnect(), 4000); }
+  tick();
+  return stop;
+}
+
 // ============ Firebase ============
 let db = null;
 try {
@@ -196,7 +269,7 @@ function startHost() {
       .forEach(([n, t, sc], i) => S.P['tvdemo' + i] = {n, t, s: sc, on: false});
   }
 
-  const VIEWS = [['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['prov', 'Classement provisoire'], ['final', 'Classement final']];
+  const VIEWS = [['gen', '🎬 Générique'], ['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['prov', 'Classement provisoire'], ['final', 'Classement final']];
   // Score d'équipe = somme des scores individuels. Une équipe qui a moins de joueurs reçoit,
   // pour chaque joueur manquant, la moyenne (arrondie) des scores de ses propres joueurs.
   const members = t => Object.values(S.P).filter(p => p.t === t);
@@ -247,6 +320,7 @@ function startHost() {
   function screenFor(id) {
     const p = S.P[id], hdr = {n: p.n, team: S.teams[p.t].n, t: p.t, s: p.s, ts: [tot(0), tot(1)], tn: [S.teams[0].n, S.teams[1].n]};
     const att = msg => ({s: 'att', msg, hdr});
+    if (S.fx && S.fx.intro) return att('🎬 Le générique commence : regarde la télé et monte le son !');
     if (S.fx && S.fx.final && Date.now() < S.fx.until) return ({s: 'att', hdr: {...hdr, s: null, ts: null}, msg: 'Roulement de tambour\u2026 Regarde la télé, les résultats arrivent !'});
     if (S.fx) {
       const R = ranking(), me = R.find(x => x.id === id), a = tot(0), b = tot(1);
@@ -720,6 +794,8 @@ function startHost() {
   }
   function drumroll(ms) { const end = Date.now() + ms; const go = () => { if (Date.now() > end || !$('#gr')) return; beep(110 + Math.random() * 30, .05); setTimeout(go, 70); }; go(); }
   let stopMusic = null;
+  const noelIntroOn = () => true;
+  const QUIZ_NB_TXT = () => S.quiz.ord.length || (window.QUIZ_NB || 20);
   // Redemande le code administrateur avant une action sensible (voir les photos).
   function askAdmin(ok) {
     if (DEMO || !store.get(ADM, null)) { ok(); return; }
@@ -760,6 +836,73 @@ function startHost() {
       else if (ev.target.closest('[data-cfgo]')) { close(); S.view = 'final'; save(); render(); grandReveal(); }
     });
     setTimeout(() => { const b = m.querySelector('[data-cfno]'); if (b) b.focus(); }, 30);
+  }
+  // ---------- Générique d'ouverture ----------
+  let stopIntro = null;
+  function generique() {
+    const FA = window.FAMILLE || {}, names = FA.joueurs && FA.joueurs.length ? FA.joueurs : pls().map(([, p]) => p.n), kids = FA.petits || [];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ['#gen', '#fx', '#gr'].forEach(i => { const e = $(i); if (e) e.remove(); });
+    if (stopIntro) stopIntro(); if (stopMusic) stopMusic();
+    // Chronologie (ms)
+    const NM = 1700, T = {once: 0, title: 5500, table: 12500, names: 15000};
+    T.garland = T.names + names.length * NM; T.kids = T.garland + 2600; T.kid0 = T.kids + 2400; T.kidsLine = T.kid0 + kids.length * 2000 + 600;
+    T.games = T.kidsLine + 5600; T.g1 = T.games + 2600; T.g2 = T.g1 + 5600; T.g3 = T.g2 + 5600; T.teams = T.g3 + 5800; T.end = T.teams + 6500; T.btn = T.end + 3500;
+    S.fx = {title: 'Générique', intro: true, until: Date.now() + T.btn}; save(); push();
+    const cue = ms => ms < T.table ? 0 : ms < T.kids ? 1 : ms < T.kidsLine ? 0 : ms < T.games ? 1 : ms < T.teams ? 2 : 3;
+    stopIntro = noelIntroOn() ? introMusic(cue, T.btn + 25000) : null;
+    const stars = Array.from({length: 90}, () => `<b style="left:${Math.random() * 100}%;top:${Math.random() * 80}%;animation-delay:${Math.random() * 3}s;transform:scale(${.3 + Math.random()})"></b>`).join('');
+    const flakes = Array.from({length: 55}, () => `<i style="left:${Math.random() * 100}%;font-size:${8 + Math.random() * 24}px;animation-duration:${8 + Math.random() * 10}s;animation-delay:${-Math.random() * 14}s">\u2745</i>`).join('');
+    const games = [
+      ['🎄', 'Épreuve 1', 'Le Quiz de Noël', `${QUIZ_NB_TXT()} questions, ${QUIZ_MS / 1000} secondes pour répondre sur ton téléphone. Le plus rapide brille, le plus juste gagne.`],
+      ['🔐', 'Épreuve 2', 'L\u2019Escape game', `Le Grinch a volé la hotte ! Ouvrez les ${ENIGMES.length} coffres en équipe… et gare aux mauvais codes.`],
+      ['📸', 'Épreuve 3', 'Les photos de famille', 'Une photo de nos souvenirs : en quelle année ? Quel mois ? L\u2019épreuve décisive !']];
+    const o = document.createElement('div'); o.id = 'gen'; o.className = 'fx gr gen';
+    o.innerHTML = `<div class="aurora"><span></span><span></span><span></span></div><div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div><div class="fwl"></div>
+      <button class="genskip" data-genskip="1">Passer ⏭</button>
+      <div class="sc" data-s="once"><p class="gl1">Il était une fois…</p><p class="gl2">une famille, un soir de Noël</p></div>
+      <div class="sc" data-s="title"><div class="fmbig">FM</div><h2 class="gbig">${esc(FA.titre || 'Noël')}</h2><p class="gyear">${esc(FA.annee || '')}</p><p class="gl2">Jeux de Noël chez les MOULIN</p></div>
+      <div class="sc" data-s="names"><p class="gl1" style="margin-bottom:3vh">Autour de la table, ils sont ${names.length}…</p>
+        <div class="tags">${names.map((n, i) => `<span class="tag2" data-n="${i}" style="--r:${(i % 2 ? 1 : -1) * (2 + (i * 7) % 5)}deg">${esc(n)}</span>`).join('')}</div>
+        <p class="gl2 late" data-k="garland">${names.length} cœurs, deux équipes, une seule famille.</p></div>
+      <div class="sc" data-s="kids"><p class="gl1">Et puis il y a les plus petits lutins de la famille…</p>
+        <div class="kids">${kids.map((k, i) => `<div class="kid" data-kid="${i}"><span class="kstar">⭐</span><b>${esc(k.nom)}</b><small>${esc(k.age)}</small></div>`).join('')}</div>
+        <p class="gl2 late" data-k="kidsline">Trop petits pour jouer… mais déjà les plus belles étoiles de ce Noël ✨</p></div>
+      <div class="sc" data-s="games"><p class="gl1">Ce soir, trois épreuves vous attendent</p>
+        <div class="gcards">${games.map(([ic, ep, ti, tx], i) => `<div class="gcard" data-g="${i}"><span class="gic">${ic}</span><small>${ep}</small><b>${ti}</b><p>${esc(tx)}</p></div>`).join('')}</div></div>
+      <div class="sc" data-s="teams"><p class="gl1">Deux équipes. Une seule couronne.</p>
+        <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" style="--c:var(--t${t})"><span style="font-size:clamp(28px,3.4vw,54px)">${esc(S.teams[t].n)}</span></div>`).join('<em>VS</em>')}</div>
+        <p class="gl2">Scanne le QR code, tape ton prénom… et que les meilleurs gagnent !</p></div>
+      <div class="sc" data-s="end"><h2 class="gbig" style="font-size:clamp(46px,7.5vw,120px)">Que la magie de Noël commence !</h2>
+        <p class="gl2">${esc((FA.titre || 'Noël') + ' ' + (FA.annee || ''))}</p>
+        <div class="row late" data-k="btn" style="justify-content:center;margin-top:4vh"><button class="fxgo" data-genclose="1">C\u2019est parti !</button><button class="alt" data-genre="1">Revoir le générique</button></div></div>`;
+    document.body.appendChild(o);
+    const layer = o.querySelector('.fwl');
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(() => { if (o.isConnected) fn(); }, reduce ? Math.min(ms, 300) : ms));
+    const scene = k => o.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.dataset.s === k));
+    const show = sel => o.querySelectorAll(sel).forEach(e => e.classList.add('on'));
+    const burst = (k, big) => { for (let i = 0; i < k; i++) setTimeout(() => o.isConnected && firework(layer, 10 + Math.random() * 80, 10 + Math.random() * 45, big), i * 280); };
+    const close = () => { timers.forEach(clearTimeout); if (stopIntro) { stopIntro(); stopIntro = null; } o.remove(); document.removeEventListener('keydown', onKey); S.fx = null; save(); render(); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    o.addEventListener('click', ev => {
+      if (ev.target.closest('[data-genclose],[data-genskip]')) close();
+      else if (ev.target.closest('[data-genre]')) { timers.forEach(clearTimeout); generique(); }
+    });
+    at(T.once + 200, () => scene('once'));
+    at(T.title, () => { scene('title'); burst(3, false); });
+    at(T.table, () => scene('names'));
+    names.forEach((_, i) => at(T.names + i * NM, () => show(`[data-n="${i}"]`)));
+    at(T.garland, () => { show('[data-k=garland]'); burst(2, false); });
+    at(T.kids, () => scene('kids'));
+    kids.forEach((_, i) => at(T.kid0 + i * 2000, () => show(`[data-kid="${i}"]`)));
+    at(T.kidsLine, () => show('[data-k=kidsline]'));
+    at(T.games, () => scene('games'));
+    [T.g1, T.g2, T.g3].forEach((ms, i) => at(ms, () => { o.querySelectorAll('.gcard').forEach((c, k) => { c.classList.toggle('on', k <= i); c.classList.toggle('cur', k === i); }); }));
+    at(T.teams, () => { scene('teams'); burst(4, true); });
+    at(T.end, () => { scene('end'); burst(10, true); confetti(); setTimeout(confetti, 2000); });
+    at(T.btn, () => show('[data-k=btn]'));
   }
   function grandReveal() {
     const R = ranking(), top = R.slice(0, 3), rest = R.slice(3).reverse(), TT = titles();
@@ -856,6 +999,7 @@ function startHost() {
     const b = ev.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.v && d.v !== 'photos') phManage = false;
+    if (d.v === 'gen') { generique(); return; }
     if (d.v === 'prov') { celebrate('Point d\u2019étape'); return; }
     else if (d.v === 'final') { confirmFinal(); return; }
     else if (d.v) { S.view = d.v; }

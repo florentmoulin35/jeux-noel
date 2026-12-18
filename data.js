@@ -63,3 +63,11 @@ window.ENIGMES = [
   { titre: "Coffre 9 · La tournée", texte: "Le Père Noël passe dans 8 rues. Chaque rue a 5 maisons, et chaque maison 2 enfants. Combien d'enfants reçoivent un cadeau ?", indice: "8 × 5 × 2", rep: ["80"] },
   { titre: "Coffre 10 · La hotte", texte: "Dernier cadenas ! Additionnez les nombres trouvés dans les coffres 1, 4 et 7.", indice: "27 + 24 + 7", rep: ["58"] }
 ];
+
+// Générique d'ouverture : la famille (dans l'ordre d'apparition) et les tout-petits.
+window.FAMILLE = {
+  titre: "Noël Moulin",
+  annee: "2026",
+  joueurs: ["Christine", "Franck", "Amandine", "Guillaume", "Florent", "Elise", "Romane", "Lou"],
+  petits: [{ nom: "Louis", age: "4 ans" }, { nom: "Albane", age: "1 mois" }]
+};
