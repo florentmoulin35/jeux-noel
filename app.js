@@ -112,6 +112,13 @@ function startHost() {
   });
   let S = store.get('noel-host', null);
   if (!S || S.v !== 2) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
+  // Page de démo (demo.html) : joueurs fictifs, rien n'est enregistré.
+  const DEMO = !!window.NOEL_DEMO;
+  if (DEMO) {
+    S = fresh(); S.view = 'final'; S.done = {quiz: true, esc: true, photos: true};
+    [['Léa', 0, 24], ['Papa', 0, 19], ['Mamie', 0, 15], ['Tonton', 0, 9], ['Tom', 1, 22], ['Maman', 1, 19], ['Papi', 1, 12], ['Tata', 1, 7]]
+      .forEach(([n, t, sc], i) => S.P['tvdemo' + i] = {n, t, s: sc, on: false});
+  }
 
   const VIEWS = [['accueil', 'Joueurs'], ['quiz', 'Quiz de Noël'], ['esc', 'Escape game'], ['photos', 'Photos de famille'], ['final', 'Classement final']];
   // Score d'équipe = somme des scores individuels. Une équipe qui a moins de joueurs reçoit,
@@ -264,7 +271,7 @@ function startHost() {
   }
 
   // ---------- Rendu ----------
-  function save() { store.set('noel-host', S); }
+  function save() { if (!DEMO) store.set('noel-host', S); }
   function render() { renderTop(); renderView(); push(); }
   function shell() {
     app.innerHTML = `
@@ -434,12 +441,12 @@ function startHost() {
 
   function vFinal() {
     const a = tot(0), b = tot(1), w = a === b ? -1 : a > b ? 0 : 1, R = ranking();
-    return `<div class="grid2">
+    return `${DEMO ? '<p class="mid" style="margin:0 0 16px">Démo avec 8 joueurs fictifs : lancez le classement provisoire (fin d\u2019un jeu) ou la grande révélation finale (après les 3 jeux). Montez le son.</p>' : ''}<div class="grid2">
       <section class="card">
         <h2 class="big">Classement des équipes</h2>
         ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(S.teams[t].n)}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
         <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(S.teams[t].n) + ' reçoit +' + bonusT(t) + ' pour le joueur manquant').join(', ')}` : ''}.</p>
-        <div class="row" style="margin-top:12px"><button data-grand="1">Grande révélation finale</button><button class="alt" data-fx="Classement provisoire">Classement provisoire</button></div>
+        <div class="row" style="margin-top:12px"><button data-grand="1">Grande révélation finale</button><button class="alt" data-fx="Point d\u2019étape">Classement provisoire</button></div>
         <p class="muted">Jeux terminés : ${['quiz', 'esc', 'photos'].filter(k => (S.done || {})[k]).length} sur 3.</p>
       </section>
       <section class="card">
