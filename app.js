@@ -245,7 +245,7 @@ function startHost() {
     switch (S.view) {
       case 'quiz': {
         const Q = S.quiz, q = QUIZ[Q.ord[Q.i]];
-        if (Q.i < 0) return att('Quiz de Noël : 20 questions, 15 secondes par question. Prépare-toi !');
+        if (Q.i < 0) return att('Quiz de Noël : ' + Q.ord.length + ' questions, ' + QUIZ_MS / 1000 + ' secondes par question. Prépare-toi !');
         if (!q) return att('Le quiz est terminé ! Regarde la télé.');
         if (!Q.rev) return {s: 'quiz', n: Q.i + 1, tot: Q.ord.length, q: q[0], o: q[1], mine: Q.ans[id] ?? -1, left: Math.max(0, Q.end - Date.now()), hdr};
         const mine = Q.ans[id];
