@@ -3,6 +3,11 @@
 // Nombre de questions tirées au sort à chaque partie (mélange de Facile, Moyen et Expert)
 window.QUIZ_NB = 20;
 
+// Barème sur 100 points par joueur : Quiz 20 + Escape game 20 + Photos 60.
+// Quiz : 20 questions × 1 point. Escape game : 10 coffres × 1 point + bonus d'arrivée 6 (ou 3) + bonus de code trouvé (environ 20).
+// Photos : PHOTOS_NB photos × 3 points max (année juste 1, mois juste 1, les deux 3) = 60.
+window.PHOTOS_NB = 20;
+
 // Quiz : [question, [4 réponses], index de la bonne réponse (0 à 3), niveau]
 window.QUIZ = [
   ["Comment s'appelle le renne au nez rouge ?", ["Comète", "Rudolph", "Tonnerre", "Fringant"], 1, "Facile"],

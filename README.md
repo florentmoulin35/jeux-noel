@@ -42,9 +42,11 @@ Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
 
 Chaque joueur a son score. Le score d'une équipe est la somme des scores de ses joueurs ; si une équipe a un joueur de moins, elle reçoit pour chaque joueur manquant la moyenne (arrondie) des scores de ses joueurs.
 
-- Quiz : 1 point par bonne réponse.
-- Escape game : 1 point à celui qui tape le bon code ; à l'ouverture du dernier coffre, chaque joueur de l'équipe gagne 3 points (1re équipe) ou 1 point (2e). Un indice coûte 1 point à celui qui le demande.
-- Photos : année exacte 3 points, à un an près 1 point ; mois exact 2 points, à un mois près 1 point.
+Barème sur 100 points par joueur : quiz 20, escape game environ 20, photos 60 (le dernier jeu, décisif).
+
+- Quiz : 20 questions, 1 point par bonne réponse.
+- Escape game : chaque coffre ouvert donne 1 point à chaque joueur de l'équipe, plus 1 point à celui qui a tapé le bon code ; au dernier coffre, chaque joueur gagne 6 points (1re équipe) ou 3 points (2e). Un indice coûte 1 point à celui qui le demande.
+- Photos : 20 photos tirées au sort (prévoir au moins 20 photos datées) ; bonne année 1 point, bon mois 1 point, les deux justes 3 points.
 
 ## Préparer le jeu des photos
 

@@ -8,6 +8,7 @@ const rid = n => Array.from({length: n}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MOIS3 = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 const HINT_MS = (window.INDICE_DELAI || 20) * 1000;
+const PH_NB = window.PHOTOS_NB || 20;
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -79,6 +80,68 @@ async function shrink(file) {
   } catch (e) { return file; }
 }
 
+
+// ============ Musique originale du grand final (synthétisée, aucun fichier) ============
+// Thème en sol majeur, 132 battements/min : grelots, célesta, basse, nappe et cuivres au moment du champion.
+// cue(t) renvoie l'intensité voulue au temps t (ms) : 0 = calme, 1 = thème, 2 = apothéose ; on baisse pendant les roulements de tambour.
+function noelMusic(cue, maxMs) {
+  let ctx;
+  try { ctx = audio = audio || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume && ctx.resume(); } catch (e) { return () => {}; }
+  const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+  master.gain.setTargetAtTime(.9, ctx.currentTime, .4);
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+  const noise = ctx.createBuffer(1, ctx.sampleRate * .3, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const env = (g, t, a, v, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+  const osc = (type, f, t, a, v, dec, dest = master, filt) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; env(g, t, a, v, dec);
+    if (filt) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = filt; o.connect(lp); lp.connect(g); } else o.connect(g);
+    g.connect(dest); o.start(t); o.stop(t + a + dec + .05);
+  };
+  const bell = (m, t, v) => { osc('sine', hz(m), t, .005, v, 1.4); osc('sine', hz(m) * 2.76, t, .003, v * .25, .5); osc('sine', hz(m) * 5.4, t, .002, v * .08, .25); };
+  const sleigh = (t, v) => { const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; s.connect(hp); hp.connect(g); g.connect(master); env(g, t, .004, v, .09); s.start(t); s.stop(t + .15); };
+  const kick = (t, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + .15); env(g, t, .004, v, .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .35); };
+  // 8 mesures : accords et mélodie [note MIDI, durée en croches]
+  const CH = [[55, 59, 62], [52, 55, 59], [48, 52, 55], [50, 54, 57], [55, 59, 62], [52, 55, 59], [45, 48, 52, 50, 54, 57], [55, 59, 62]];
+  const BASS = [43, 40, 48, 50, 43, 40, 45, 43];
+  const MEL = [[[71, 2], [74, 2], [79, 3], [78, 1]], [[76, 2], [74, 2], [71, 4]], [[72, 2], [76, 2], [79, 2], [76, 2]], [[74, 4], [69, 4]],
+    [[71, 2], [74, 2], [79, 2], [81, 2]], [[83, 3], [81, 1], [79, 2], [76, 2]], [[76, 2], [72, 2], [74, 2], [78, 2]], [[79, 6], [0, 2]]];
+  const E8 = 60 / 132 / 2, BAR = E8 * 8, t0 = ctx.currentTime + .1, ms0 = performance.now() + 100;
+  let next = 0, stopped = false;
+  const tick = () => {
+    if (stopped) return;
+    const now = ctx.currentTime;
+    while (t0 + next * BAR < now + .6) {
+      const bt = t0 + next * BAR, bar = next % 8, lvl = cue(next * BAR * 1000), loud = lvl >= 2;
+      const ch = CH[bar], half = ch.length > 3;
+      // nappe
+      (half ? [ch.slice(0, 3), ch.slice(3)] : [ch]).forEach((c, k) => c.forEach(m => osc('triangle', hz(m), bt + k * BAR / 2, .25, lvl ? .035 : .05, (half ? BAR / 2 : BAR) - .1)));
+      // célesta en arpèges
+      for (let i = 0; i < 8; i++) { const c = half && i >= 4 ? ch.slice(3) : ch.slice(0, 3); bell(c[[0, 1, 2, 1][i % 4]] + 24, bt + i * E8, lvl ? .05 : .08); }
+      // grelots
+      for (let i = 0; i < 8; i++) sleigh(bt + i * E8, (i % 2 ? .04 : .08) * (lvl ? 1.2 : .8));
+      if (lvl >= 1) {
+        // basse et pulsation
+        [0, 3, 4, 6].forEach(i => osc('triangle', hz(BASS[bar] + (i === 6 ? 7 : 0)), bt + i * E8, .01, .22, E8 * 1.6));
+        [0, 4].forEach(i => kick(bt + i * E8, loud ? .5 : .3));
+        // mélodie au carillon (doublée aux cuivres pendant l'apothéose)
+        let p = 0;
+        for (const [m, d] of MEL[bar]) {
+          if (m) { bell(m, bt + p * E8, loud ? .16 : .13); if (loud) { osc('sawtooth', hz(m - 12), bt + p * E8, .03, .06, d * E8 * .95, master, 1800); bell(m + 12, bt + p * E8, .05); } }
+          p += d;
+        }
+      }
+      next++;
+    }
+    const el = performance.now() - ms0, lvl = cue(el);
+    master.gain.setTargetAtTime(lvl < 0 ? .3 : .9, ctx.currentTime, .3);
+    if (el > maxMs) { stop(); return; }
+    setTimeout(tick, 120);
+  };
+  function stop() { if (stopped) return; stopped = true; master.gain.setTargetAtTime(0.0001, ctx.currentTime, .5); setTimeout(() => master.disconnect(), 3000); }
+  tick();
+  return stop;
+}
+
 // ============ Firebase ============
 let db = null;
 try {
@@ -116,7 +179,7 @@ function startHost() {
   const DEMO = !!window.NOEL_DEMO;
   if (DEMO) {
     S = fresh(); S.view = 'final'; S.done = {quiz: true, esc: true, photos: true};
-    [['Léa', 0, 24], ['Papa', 0, 19], ['Mamie', 0, 15], ['Tonton', 0, 9], ['Tom', 1, 22], ['Maman', 1, 19], ['Papi', 1, 12], ['Tata', 1, 7]]
+    [['Léa', 0, 78], ['Papa', 0, 66], ['Mamie', 0, 59], ['Tonton', 0, 41], ['Tom', 1, 74], ['Maman', 1, 63], ['Papi', 1, 52], ['Tata', 1, 35]]
       .forEach(([n, t, sc], i) => S.P['tvdemo' + i] = {n, t, s: sc, on: false});
   }
 
@@ -165,9 +228,9 @@ function startHost() {
   }
   function screens() { const out = {}; for (const id of Object.keys(S.P)) if (!id.startsWith('tv')) out[id] = screenFor(id); return out; }
   function phScore(g, p) {
-    const ys = g.y === undefined ? 0 : g.y === p.y ? 3 : Math.abs(g.y - p.y) === 1 ? 1 : 0;
-    const dm = g.m === undefined ? 99 : Math.min(Math.abs(g.m - p.m), 12 - Math.abs(g.m - p.m));
-    return {ys, ms: dm === 0 ? 2 : dm === 1 ? 1 : 0};
+    // Année juste : 1 point. Mois juste : 1 point, ou 2 si l'année était juste aussi (3 points pour la photo).
+    const yOk = g.y !== undefined && g.y === p.y, mOk = g.m !== undefined && g.m === p.m;
+    return {ys: yOk ? 1 : 0, ms: mOk ? (yOk ? 2 : 1) : 0};
   }
   function curPhoto() { const id = S.ph.ord[S.ph.i]; return S.photos.find(p => p.id === id) || null; }
   function yearRange() { const ys = S.photos.map(p => p.y).filter(Boolean); return ys.length ? [Math.min(...ys) - 3, Math.max(...ys) + 3] : [2000, 2026]; }
@@ -199,10 +262,10 @@ function startHost() {
         if (!cur) return att('Jeu des photos : regarde la télé.');
         const n = ph.i + 1, tt = ph.ord.length;
         if (ph.phase === 'y') return {s: 'py', n, tot: tt, mine: a.y ?? null, r: yearRange(), hdr};
-        if (ph.phase === 'yr') { const sc = phScore(a, cur).ys; return att(`C'était en ${cur.y}. ` + (a.y === undefined ? 'Pas de réponse.' : sc === 3 ? 'Année exacte, +3 !' : sc === 1 ? 'À un an près, +1 !' : `Tu avais dit ${a.y}.`)); }
+        if (ph.phase === 'yr') { const sc = phScore(a, cur).ys; return att(`C'était en ${cur.y}. ` + (a.y === undefined ? 'Pas de réponse.' : sc ? 'Bonne année, +1 !' : `Tu avais dit ${a.y}.`)); }
         if (ph.phase === 'm') return {s: 'pm', n, tot: tt, y: cur.y, mine: a.m ?? null, hdr};
         const sc = phScore(a, cur).ms;
-        return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (a.m === undefined ? 'Pas de réponse.' : sc === 2 ? 'Mois exact, +2 !' : sc === 1 ? 'À un mois près, +1 !' : `Tu avais dit ${MOIS[a.m - 1]}.`));
+        return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (a.m === undefined ? 'Pas de réponse.' : sc === 2 ? 'Année et mois justes : 3 points pour cette photo !' : sc ? 'Bon mois, +1 !' : `Tu avais dit ${MOIS[a.m - 1]}.`));
       }
       case 'final': {
         const me = ranking().find(x => x.id === id);
@@ -243,10 +306,13 @@ function startHost() {
     const g = ENIGMES[T.st];
     if (g.rep.some(r => norm(r) === norm(v))) {
       T.st++; T.hint = false; T.err = 0; T.since = Date.now(); beep(990, .2);
+      // Chaque coffre : +1 pour chaque joueur de l'équipe, +1 de plus pour celui qui a trouvé le code.
+      const mem = pls(t);
+      if (mem.length) mem.forEach(([, p]) => p.s++); else S.teams[t].b += 4;
       if (pid && S.P[pid]) { S.P[pid].s++; T.by = S.P[pid].n; } else { S.teams[t].b++; T.by = ''; }
       if (T.st >= ENIGMES.length) {
         T.fin = Date.now(); e.rank.push(t);
-        const bonus = e.rank.length === 1 ? 3 : 1, mem = pls(t);
+        const bonus = e.rank.length === 1 ? 6 : 3;
         if (mem.length) mem.forEach(([, p]) => p.s += bonus); else S.teams[t].b += bonus * 4;
         if (e.rank.length === 2) setTimeout(() => celebrate('Fin de l\u2019escape game', 'esc'), 1500);
       }
@@ -361,7 +427,7 @@ function startHost() {
     const e = S.esc, N = ENIGMES.length;
     const fmt = s => Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0');
     if (!e.on) return `<section class="card"><h2 class="big">Le Grinch a volé la hotte du Père Noël !</h2>
-      <p class="mid">Il l'a enfermée derrière ${N} coffres. Chaque équipe résout les énigmes ensemble ; le premier qui tape le bon code sur son téléphone gagne 1 point. Quand l'équipe ouvre le dernier coffre, chacun de ses joueurs gagne 3 points si elle arrive première, 1 point si elle est seconde.</p>
+      <p class="mid">Il l'a enfermée derrière ${N} coffres. Chaque équipe résout les énigmes ensemble. Chaque coffre ouvert rapporte 1 point à chaque joueur de l'équipe, et 1 point de plus à celui qui a tapé le bon code. Au dernier coffre, chaque joueur gagne 6 points si son équipe arrive première, 3 points si elle est seconde.</p>
       <p class="mid">Un indice se débloque après ${HINT_MS / 1000} secondes sur un coffre. Il coûte 1 point à celui qui le demande.</p>
       <button data-estart="1">Lancer le chrono</button></section>`;
     return `<div class="grid2">${[0, 1].map(t => {
@@ -370,8 +436,8 @@ function startHost() {
         <div class="row"><span class="dot d${t}"></span><h2 class="big" style="font-family:Nunito">${esc(S.teams[t].n)}</h2><span class="tag" id="et${t}">${fmt(Math.floor(((T.fin || Date.now()) - e.start) / 1000))}</span></div>
         <div class="track">${ENIGMES.map((_, i) => `<span class="${i < T.st ? 'on' : ''}"></span>`).join('')}</div>
         <p class="muted">${T.st} coffre${T.st > 1 ? 's' : ''} ouvert${T.st > 1 ? 's' : ''} sur ${N} · ${T.h} indice${T.h > 1 ? 's' : ''}</p>
-        ${T.by ? `<p class="okc" style="margin:0">Dernier coffre ouvert par ${esc(T.by)} (+1)</p>` : ''}
-        ${done ? `<p class="big okc">Hotte retrouvée ! ${e.rank[0] === t ? '1re place, +3 par joueur' : '2e place, +1 par joueur'}</p>`
+        ${T.by ? `<p class="okc" style="margin:0">Dernier coffre ouvert par ${esc(T.by)} (+1 bonus)</p>` : ''}
+        ${done ? `<p class="big okc">Hotte retrouvée ! ${e.rank[0] === t ? '1re place, +6 par joueur' : '2e place, +3 par joueur'}</p>`
         : `<p class="mid" style="margin-bottom:4px"><b>${esc(g.titre)}</b></p><p class="mid" style="margin-top:0">${esc(g.texte)}</p>
           ${T.hint ? `<p class="mid"><b>Indice :</b> ${esc(g.indice)}</p>` : ''}
           ${T.err ? `<p class="err">Mauvais code (${T.err} essai${T.err > 1 ? 's' : ''})</p>` : ''}
@@ -396,9 +462,9 @@ function startHost() {
         <button class="alt" data-pdel="${p.id}" style="min-height:40px;padding:0 12px" aria-label="Retirer la photo">✕</button></div></div>`).join('')}</div>
     </section>`;
     if (!ph.ord.length || !cur) return `<section class="card"><h2 class="big">Quand a été prise cette photo ?</h2>
-      <p class="mid">Une photo de famille s'affiche sur la télé. Chacun devine d'abord l'année sur son téléphone (3 points si c'est exact, 1 point à un an près), puis le mois (2 points si c'est exact, 1 point à un mois près).</p>
+      <p class="mid">Une photo de famille s'affiche sur la télé. Chacun devine d'abord l'année sur son téléphone, puis le mois. Bonne année : 1 point. Bon mois : 1 point. Les deux justes : 3 points. Une partie compte ${PH_NB} photos tirées au sort parmi les vôtres : c'est le jeu décisif, jusqu'à ${PH_NB * 3} points.</p>${ready.length && ready.length < PH_NB ? `<p class="err">Il faut au moins ${PH_NB} photos datées pour une partie complète (vous en avez ${ready.length}).</p>` : ''}
       ${ph.ord.length && !cur ? `<p class="big okc">Partie terminée !</p>` : ''}
-      <button data-pstart="1" ${ready.length ? '' : 'disabled'}>${ready.length ? `Lancer la partie (${ready.length} photo${ready.length > 1 ? 's' : ''})` : 'Ajoutez d\u2019abord des photos datées'}</button></section>${setup}`;
+      <button data-pstart="1" ${ready.length ? '' : 'disabled'}>${ready.length ? `Lancer la partie (${Math.min(PH_NB, ready.length)} photo${Math.min(PH_NB, ready.length) > 1 ? 's' : ''})` : 'Ajoutez d\u2019abord des photos datées'}</button></section>${setup}`;
     const n = online().length, a = Object.values(ph.ans).filter(x => ph.phase.startsWith('y') ? x.y !== undefined : x.m !== undefined).length;
     const answers = key => pls().filter(([id]) => ph.ans[id] && ph.ans[id][key] !== undefined).map(([id, p]) => {
       const v = ph.ans[id][key], sc = phScore(ph.ans[id], cur)[key === 'y' ? 'ys' : 'ms'];
@@ -475,7 +541,7 @@ function startHost() {
     o.innerHTML = `<div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>
       <div class="fxin">
         <h2 class="fest fxt">${esc(title)}</h2><p class="fxsub">Classement provisoire</p>
-        <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>contre</em>')}</div>
+        <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>VS</em>')}</div>
         <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : 'L\u2019équipe ' + esc(S.teams[wt].n) + ' mène la danse !'}</p>
         ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
         ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>` : ''}
@@ -503,6 +569,7 @@ function startHost() {
     beep(180 + Math.random() * 120, .25);
   }
   function drumroll(ms) { const end = Date.now() + ms; const go = () => { if (Date.now() > end || !$('#gr')) return; beep(110 + Math.random() * 30, .05); setTimeout(go, 70); }; go(); }
+  let stopMusic = null;
   function grandReveal() {
     const R = ranking(), top = R.slice(0, 3), rest = R.slice(3).reverse();
     const a = tot(0), b = tot(1), wt = a === b ? -1 : a > b ? 0 : 1;
@@ -512,6 +579,11 @@ function startHost() {
     S.fx = {title: 'Révélation finale', final: true, until: Date.now() + (reduce ? 0 : T.win)}; save(); push();
     setTimeout(push, (reduce ? 0 : T.win) + 300);
     ['#fx', '#gr'].forEach(i => { const e = $(i); if (e) e.remove(); });
+    if (stopMusic) stopMusic();
+    // Intensité de la musique : intro calme, thème, baisse pendant les roulements, apothéose au champion et à la victoire.
+    const dips = [[T.p3 - 2400, T.p3], [T.p2 - 2200, T.p2], [T.p1 - 3400, T.p1], [T.teams, T.win]];
+    const cue = ms => reduce ? 1 : dips.some(([a, b]) => ms >= a && ms < b) ? -1 : ms < T.rest ? 0 : ms >= T.win || (ms >= T.p1 && ms < T.teams) ? 2 : 1;
+    stopMusic = noelMusic(cue, T.end + 30000);
     const stars = Array.from({length: 70}, () => `<b style="left:${Math.random() * 100}%;top:${Math.random() * 70}%;animation-delay:${Math.random() * 3}s;transform:scale(${.4 + Math.random()})"></b>`).join('');
     const flakes = Array.from({length: 60}, () => `<i style="left:${Math.random() * 100}%;font-size:${8 + Math.random() * 26}px;animation-duration:${7 + Math.random() * 9}s;animation-delay:${-Math.random() * 12}s">\u2745</i>`).join('');
     const sleigh = `<svg class="sleigh" viewBox="0 0 420 110" aria-hidden="true"><g fill="#f3c244">
@@ -531,13 +603,13 @@ function startHost() {
         <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
         <p class="grchamp gs" data-k="champ">${top[0] ? (top.filter(x => x.r === 1).map(x => esc(x.n)).join(' et ')) + (top.filter(x => x.r === 1).length > 1 ? ' : champions de Noël !' : ' : champion de Noël !') : ''}</p>
         <div class="grteams gs" data-k="teams"><p class="fxsub">Et l'équipe gagnante est…</p>
-          <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>contre</em>')}</div></div>
+          <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>VS</em>')}</div></div>
         <p class="grwin gs" data-k="win">${wt < 0 ? 'Égalité parfaite ! Tout le monde a gagné Noël !' : 'Victoire de l\u2019équipe ' + esc(S.teams[wt].n) + ' !'}</p>
         <div class="fxbtn row gs" data-k="end" style="justify-content:center"><button data-grclose="1">Joyeux Noël !</button><button class="alt" data-grre="1">Rejouer la révélation</button></div>
       </div>`;
     document.body.appendChild(o);
     o.addEventListener('click', ev => {
-      if (ev.target.closest('[data-grclose]')) { S.fx = null; o.remove(); save(); render(); }
+      if (ev.target.closest('[data-grclose]')) { if (stopMusic) stopMusic(); S.fx = null; o.remove(); save(); render(); }
       else if (ev.target.closest('[data-grre]')) grandReveal();
     });
     const show = sel => o.querySelectorAll(sel).forEach(e => e.classList.add('on'));
@@ -557,10 +629,10 @@ function startHost() {
     at(T.p3 - 2400, () => drumroll(2300)); at(T.p3, () => { show('[data-k=p3]'); burst(2); });
     at(T.p2 - 2200, () => drumroll(2100)); at(T.p2, () => { show('[data-k=p2]'); burst(3); });
     at(T.p1 - 3400, () => { drumroll(3300); o.classList.add('dim'); });
-    at(T.p1, () => { o.classList.remove('dim'); show('[data-k=p1]'); show('[data-k=champ]'); burst(8, true); confetti(); jingle(); });
+    at(T.p1, () => { o.classList.remove('dim'); show('[data-k=p1]'); show('[data-k=champ]'); burst(8, true); confetti(); });
     at(T.teams - 400, () => { o.querySelector('[data-k=teams]').scrollIntoView({behavior: 'smooth', block: 'center'}); });
     at(T.teams, () => { show('[data-k=teams]'); drumroll(3800); count(); });
-    at(T.win, () => { crown(); show('[data-k=win]'); burst(12, true); confetti(); setTimeout(confetti, 1800); jingle(); });
+    at(T.win, () => { crown(); show('[data-k=win]'); burst(12, true); confetti(); setTimeout(confetti, 1800); });
     at(T.win + 1200, () => { show('[data-k=end]'); o.querySelector('[data-k=end]').scrollIntoView({behavior: 'smooth', block: 'end'}); });
     for (let k = 0; k < 6; k++) at(T.win + 3000 + k * 1600, () => burst(3));
   }
@@ -604,7 +676,7 @@ function startHost() {
     else if (d.ehint) { hint(+d.ehint); }
     else if (d.ereset) { S.esc = newEsc(); }
     // Photos
-    else if (d.pstart) { S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)); }
+    else if (d.pstart) { S.ph = newPh(); S.ph.ord = shuffle(S.photos.filter(p => p.y && p.m).map(p => p.id)).slice(0, PH_NB); }
     else if (d.preveal) {
       if (!online().length) for (const t of [0, 1]) { const i = document.getElementById('pt' + t), v = i ? parseInt(i.value, 10) : NaN; if (!isNaN(v)) S.ph.tv[t][S.ph.phase === 'y' ? 'y' : 'm'] = v; }
       phReveal();
