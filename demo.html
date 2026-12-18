@@ -22,6 +22,9 @@ button.alt{background:var(--snow);color:var(--ink)}
 .drawer button.alt{background:#2a1a120f;border:2px solid #2a1a1226;color:var(--ink)}
 .drawer [data-rm][data-confirm]{background:var(--ko);color:#fff;border-color:var(--ko)}
 button:disabled{opacity:.4;cursor:default}
+/* Curseur sucre d'orge */
+html,body,button,label,a,select,summary,.opt{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none'%3E%3Cpath d='M3 3L18 18A6 6 0 1 0 27 10' stroke='%232a0509' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M3 3L18 18A6 6 0 1 0 27 10' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M5 5L18 18A6 6 0 1 0 27 10' stroke='%23e0243a' stroke-width='5' stroke-dasharray='3.2 3.2'/%3E%3C/g%3E%3C/svg%3E") 3 3,auto!important}
+button:disabled{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none'%3E%3Cpath d='M3 3L18 18A6 6 0 1 0 27 10' stroke='%232a0509' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M3 3L18 18A6 6 0 1 0 27 10' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M5 5L18 18A6 6 0 1 0 27 10' stroke='%23e0243a' stroke-width='5' stroke-dasharray='3.2 3.2'/%3E%3C/g%3E%3C/svg%3E") 3 3,not-allowed!important}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 input,select{font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid #d8cfc2;background:#fff;color:var(--ink);width:100%}
 .snow{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(2px 2px at 20px 30px,#fff8 50%,transparent 51%),radial-gradient(3px 3px at 120px 80px,#fff6 50%,transparent 51%),radial-gradient(2px 2px at 200px 150px,#fff7 50%,transparent 51%),radial-gradient(2px 2px at 60px 200px,#fff5 50%,transparent 51%);background-size:240px 240px;animation:fall 18s linear infinite}
@@ -190,12 +193,12 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261218225619';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
+window.NOEL_V='20261218225800';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(v&&/^\d+$/.test(v)&&v!==window.NOEL_V){const u=new URL(location.href);if(u.searchParams.get('r')!==v){u.searchParams.set('r',v);location.replace(u);}}}).catch(()=>{});</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script>window.FIREBASE_CONFIG = null; window.NOEL_DEMO = true;</script>
-<script src="data.js?v=20261218225619"></script>
-<script src="app.js?v=20261218225619"></script>
+<script src="data.js?v=20261218225800"></script>
+<script src="app.js?v=20261218225800"></script>
 </body>
 </html>
