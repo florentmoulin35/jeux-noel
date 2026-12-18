@@ -48,7 +48,7 @@ window.INDICE_DELAI = 30;
 // Après un mauvais code, l'équipe attend BLOCAGE_ERREUR secondes avant de réessayer.
 window.BLOCAGE_ERREUR = 10;
 // Chronos (en secondes) : quiz par question, photos par photo.
-window.QUIZ_CHRONO = 15;
+window.QUIZ_CHRONO = 30;
 window.PHOTO_CHRONO = 30;
 // Réponses comparées sans accents, sans espaces, sans majuscules.
 window.ENIGMES = [
