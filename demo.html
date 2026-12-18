@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Démo des animations de Noël</title>
-<meta name="claude:search" content="Démonstration des animations de fin de partie d'une soirée de jeux de Noël, avec huit joueurs fictifs. On y lance un classement provisoire avec scores d'équipes et podium, ou une grande révélation finale avec traîneau du Père Noël, aurore boréale, roulements de tambour et feux d'artifice. Ambiance nuit de Noël dorée, façon remise de prix télévisée.">
+<meta name="claude:search" content="Démonstration des animations de fin de partie d'une soirée de jeux de Noël, avec huit joueurs fictifs. On y lance un classement provisoire avec scores d'équipes et podium, ou une grande révélation finale avec traîneau du Père Noël, aurore boréale, musique de Noël, roulements de tambour et feux d'artifice. Ambiance nuit de Noël dorée, façon remise de prix télévisée.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;900&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#6d0f1c;--bg2:#540a15;--snow:#fbf7f0;--ink:#2a1a12;--gold:#f3c244;--t0:#d9822b;--t1:#2f9e5a;--ok:#2f9e5a;--ko:#d6453d}
+:root{color-scheme:dark;--bg:#6d0f1c;--bg2:#540a15;--snow:#fbf7f0;--ink:#2a1a12;--gold:#f3c244;--t0:#d62839;--t1:#2f9e5a;--ok:#2f9e5a;--ko:#d6453d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#8a1625 0%,var(--bg) 45%,var(--bg2) 100%) fixed;color:var(--snow);font:17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
@@ -87,7 +87,7 @@ main{padding:8px max(3vw,16px) 40px;max-width:1600px;margin:0 auto}
 .fxt{font-size:clamp(48px,7vw,120px);color:var(--gold);text-shadow:0 0 24px #f3c24466,0 4px 0 #0006;animation:pop .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes pop{from{opacity:0;transform:scale(.4)}}
 .fxteams{display:flex;justify-content:center;align-items:center;gap:clamp(12px,3vw,40px);margin-top:20px;animation:rise .7s .6s both}
-.fxteams em{font-style:normal;opacity:.7;font-size:20px}
+.fxteams em{font-style:normal;font-weight:900;color:var(--gold);font-size:clamp(22px,2.4vw,40px)}
 .fxteam{background:var(--c);border-radius:22px;padding:14px clamp(18px,3vw,40px);min-width:min(260px,40vw);box-shadow:0 10px 0 #0005}
 .fxteam span{display:block;font-weight:900;font-size:clamp(18px,1.8vw,28px)}
 .fxteam b{display:block;font-size:clamp(48px,6vw,96px);line-height:1}
