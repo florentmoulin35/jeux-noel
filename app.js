@@ -107,7 +107,8 @@ function startHost() {
     esc: newEsc(),
     photos: [],
     ph: newPh(),
-    fx: null
+    fx: null,
+    done: {}
   });
   let S = store.get('noel-host', null);
   if (!S || S.v !== 2) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
@@ -166,9 +167,10 @@ function startHost() {
   function screenFor(id) {
     const p = S.P[id], hdr = {n: p.n, team: S.teams[p.t].n, t: p.t, s: p.s, ts: [tot(0), tot(1)], tn: [S.teams[0].n, S.teams[1].n]};
     const att = msg => ({s: 'att', msg, hdr});
+    if (S.fx && S.fx.final && Date.now() < S.fx.until) return ({s: 'att', hdr: {...hdr, s: null, ts: null}, msg: 'Roulement de tambour\u2026 Regarde la télé, les résultats arrivent !'});
     if (S.fx) {
       const R = ranking(), me = R.find(x => x.id === id), a = tot(0), b = tot(1);
-      return {s: 'rank', title: S.fx.title, r: me ? me.r : 0, of: R.length, sc: p.s, team: a === b ? 'Égalité entre les équipes' : 'Équipe ' + S.teams[a > b ? 0 : 1].n + ' en tête', hdr};
+      return {s: 'rank', title: S.fx.title, r: me ? me.r : 0, of: R.length, sc: p.s, team: a === b ? 'Égalité entre les équipes' : 'Équipe ' + S.teams[a > b ? 0 : 1].n + (S.fx.final ? ' championne !' : ' en tête'), hdr};
     }
     switch (S.view) {
       case 'quiz': {
@@ -239,7 +241,7 @@ function startHost() {
         T.fin = Date.now(); e.rank.push(t);
         const bonus = e.rank.length === 1 ? 3 : 1, mem = pls(t);
         if (mem.length) mem.forEach(([, p]) => p.s += bonus); else S.teams[t].b += bonus * 4;
-        if (e.rank.length === 2) setTimeout(() => celebrate('Fin de l\u2019escape game'), 1500);
+        if (e.rank.length === 2) setTimeout(() => celebrate('Fin de l\u2019escape game', 'esc'), 1500);
       }
       return true;
     }
@@ -370,7 +372,7 @@ function startHost() {
           ${T.hint ? '' : `<button type="button" class="alt" id="eh${t}" data-ehint="${t}" disabled>Indice</button>`}</form>`}
       </section>`;
     }).join('')}</div>
-    <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game">Terminer et voir les scores</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
+    <div class="row" style="margin-top:20px"><button data-fx="Fin de l\u2019escape game" data-fxk="esc">Terminer et voir les scores</button><button class="ghost" data-ereset="1">Recommencer l'escape game</button></div>`;
   }
 
   function vPhotos() {
@@ -437,7 +439,8 @@ function startHost() {
         <h2 class="big">Classement des équipes</h2>
         ${[0, 1].sort((x, y) => tot(y) - tot(x)).map((t, i) => `<div class="rk"><span class="rn">${w < 0 ? 1 : i + 1}</span><span class="dot d${t}"></span><b>${esc(S.teams[t].n)}</b><span class="rs">${tot(t)} pts</span></div>`).join('')}
         <p class="muted">Somme des scores individuels${[0, 1].some(bonusT) ? ` ; ${[0, 1].filter(bonusT).map(t => esc(S.teams[t].n) + ' reçoit +' + bonusT(t) + ' pour le joueur manquant').join(', ')}` : ''}.</p>
-        <button data-fx="Classement général" style="margin-top:12px">Lancer l'animation du classement</button>
+        <div class="row" style="margin-top:12px"><button data-grand="1">Grande révélation finale</button><button class="alt" data-fx="Classement provisoire">Classement provisoire</button></div>
+        <p class="muted">Jeux terminés : ${['quiz', 'esc', 'photos'].filter(k => (S.done || {})[k]).length} sur 3.</p>
       </section>
       <section class="card">
         <h2 class="big">Classement individuel</h2>
@@ -451,7 +454,9 @@ function startHost() {
     n.forEach((f, i) => f && setTimeout(() => beep(f, .22), i * 190));
     setTimeout(() => [1047, 1319, 1568].forEach((f, i) => setTimeout(() => beep(f, .35), i * 90)), 4600);
   }
-  function celebrate(title) {
+  function celebrate(title, key) {
+    if (key) { S.done = S.done || {}; S.done[key] = true; }
+    const allDone = ['quiz', 'esc', 'photos'].every(k => (S.done || {})[k]);
     S.fx = {title, at: Date.now()}; save(); push();
     const old = $('#fx'); if (old) old.remove();
     const R = ranking(), top = R.slice(0, 3), rest = R.slice(3);
@@ -462,14 +467,15 @@ function startHost() {
     const o = document.createElement('div'); o.id = 'fx'; o.className = 'fx';
     o.innerHTML = `<div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>
       <div class="fxin">
-        <h2 class="fest fxt">${esc(title)}</h2>
+        <h2 class="fest fxt">${esc(title)}</h2><p class="fxsub">Classement provisoire</p>
         <div class="fxteams">${[0, 1].map(t => `<div class="fxteam ${wt === t ? 'win' : ''}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">0</b></div>`).join('<em>contre</em>')}</div>
         <p class="fxwin">${wt < 0 ? 'Égalité parfaite entre les équipes !' : 'L\u2019équipe ' + esc(S.teams[wt].n) + ' mène la danse !'}</p>
         ${top.length ? `<div class="fxpod">${order.map(i => `<div class="fxp p${i + 1}" style="--d:${[4.2, 3.4, 2.6][i]}s"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>` : ''}
         ${rest.length ? `<div class="fxrest">${rest.map(x => `<span><b>${x.r}.</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>` : ''}
-        <button data-fxclose="1" class="fxbtn">Continuer</button>
+        <div class="fxbtn row" style="justify-content:center">${allDone ? '<button data-grand="1" class="fxgo">Place à la grande révélation finale</button><button data-fxclose="1" class="alt">Plus tard</button>' : '<button data-fxclose="1">Continuer</button>'}</div>
       </div>`;
     document.body.appendChild(o);
+    o.addEventListener('click', ev => { if (ev.target.closest('[data-grand]')) { o.remove(); grandReveal(); } });
     o.addEventListener('click', ev => { if (ev.target.closest('[data-fxclose]')) { S.fx = null; o.remove(); save(); render(); } });
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     o.querySelectorAll('[data-count]').forEach(el => {
@@ -479,6 +485,77 @@ function startHost() {
     });
     jingle();
     if (!reduce) setTimeout(confetti, 4300);
+  }
+
+  // ---------- Grande révélation finale ----------
+  function firework(layer, x, y, big) {
+    const cols = ['#f3c244', '#fff4c2', '#ff6b6b', '#7ee3a0', '#9fd3ff', '#ffb3e6'], col = cols[Math.floor(Math.random() * cols.length)], n = big ? 36 : 24;
+    const fw = document.createElement('div'); fw.className = 'fw'; fw.style.left = x + '%'; fw.style.top = y + '%';
+    fw.innerHTML = Array.from({length: n}, (_, i) => `<i style="--a:${i * 360 / n}deg;--r:${(big ? 190 : 120) + Math.random() * 60}px;background:${Math.random() < .3 ? '#fff' : col}"></i>`).join('');
+    layer.appendChild(fw); setTimeout(() => fw.remove(), 1900);
+    beep(180 + Math.random() * 120, .25);
+  }
+  function drumroll(ms) { const end = Date.now() + ms; const go = () => { if (Date.now() > end || !$('#gr')) return; beep(110 + Math.random() * 30, .05); setTimeout(go, 70); }; go(); }
+  function grandReveal() {
+    const R = ranking(), top = R.slice(0, 3), rest = R.slice(3).reverse();
+    const a = tot(0), b = tot(1), wt = a === b ? -1 : a > b ? 0 : 1;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Chronologie (ms)
+    const T = {title: 800, rest: 6500}; T.p3 = T.rest + rest.length * 1100 + 2600; T.p2 = T.p3 + 2400; T.p1 = T.p2 + 3600; T.teams = T.p1 + 5200; T.win = T.teams + 4200; T.end = T.win + 2500;
+    S.fx = {title: 'Révélation finale', final: true, until: Date.now() + (reduce ? 0 : T.win)}; save(); push();
+    setTimeout(push, (reduce ? 0 : T.win) + 300);
+    ['#fx', '#gr'].forEach(i => { const e = $(i); if (e) e.remove(); });
+    const stars = Array.from({length: 70}, () => `<b style="left:${Math.random() * 100}%;top:${Math.random() * 70}%;animation-delay:${Math.random() * 3}s;transform:scale(${.4 + Math.random()})"></b>`).join('');
+    const flakes = Array.from({length: 60}, () => `<i style="left:${Math.random() * 100}%;font-size:${8 + Math.random() * 26}px;animation-duration:${7 + Math.random() * 9}s;animation-delay:${-Math.random() * 12}s">\u2745</i>`).join('');
+    const sleigh = `<svg class="sleigh" viewBox="0 0 420 110" aria-hidden="true"><g fill="#f3c244">
+      ${[0, 1, 2].map(k => `<g transform="translate(${255 + k * 55} ${18 + k * 4})"><ellipse cx="22" cy="40" rx="20" ry="10"/><path d="M36 34 L46 18 L52 20 L44 36Z"/><circle cx="50" cy="16" r="6"/><path d="M48 10 L44 0 M48 10 L54 1 M52 10 L60 2" stroke="#f3c244" stroke-width="3" fill="none"/><path d="M8 46 L2 64 M14 48 L14 66 M30 48 L32 66 M36 46 L42 63" stroke="#f3c244" stroke-width="4" stroke-linecap="round"/></g>`).join('')}
+      <path d="M250 62 L205 70" stroke="#f3c244" stroke-width="2"/>
+      <path d="M40 40 Q46 78 96 80 L190 80 Q206 80 206 60 L206 44 L150 52 Q120 56 100 40Z"/>
+      <path d="M30 92 L196 92 Q214 92 220 78" stroke="#f3c244" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <circle cx="120" cy="30" r="18" fill="#d6453d"/><path d="M104 24 Q120 0 136 24Z" fill="#d6453d"/><circle cx="120" cy="6" r="5" fill="#fff"/>
+      <rect x="150" y="18" width="26" height="26" rx="3" fill="#2f9e5a"/><rect x="160" y="18" width="6" height="26" fill="#fff"/></g>
+      ${Array.from({length: 14}, (_, i) => `<circle cx="${30 - i * 14}" cy="${92 - Math.sin(i / 2) * 8}" r="${4 - i * .25}" fill="#fff4c2" opacity="${1 - i / 14}"/>`).join('')}</svg>`;
+    const o = document.createElement('div'); o.id = 'gr'; o.className = 'fx gr';
+    o.innerHTML = `<div class="aurora"><span></span><span></span><span></span></div><div class="fxsky">${stars}</div><div class="fxsnow">${flakes}</div>${sleigh}<div class="fwl"></div>
+      <div class="fxin">
+        <h2 class="fest grt">La grande révélation</h2>
+        <p class="fxsub grs">Après 3 jeux, voici le classement final…</p>
+        <div class="grrest">${rest.map(x => `<span class="gs"><b>${x.r}e</b> ${esc(x.n)} · ${x.s}</span>`).join('')}</div>
+        <div class="fxpod">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="fxp p${i + 1} gs" data-k="p${i + 1}"><span class="fxn">${esc(top[i].n)}</span><span class="fxs">${top[i].s} pt${Math.abs(top[i].s) > 1 ? 's' : ''}</span><div class="fxstep"><span>${top[i].r}</span></div></div>`).join('')}</div>
+        <p class="grchamp gs" data-k="champ">${top[0] ? (top.filter(x => x.r === 1).map(x => esc(x.n)).join(' et ')) + (top.filter(x => x.r === 1).length > 1 ? ' : champions de Noël !' : ' : champion de Noël !') : ''}</p>
+        <div class="grteams gs" data-k="teams"><p class="fxsub">Et l'équipe gagnante est…</p>
+          <div class="fxteams" style="animation:none">${[0, 1].map(t => `<div class="fxteam" data-team="${t}" style="--c:var(--t${t})"><span>${esc(S.teams[t].n)}</span><b data-count="${tot(t)}">?</b></div>`).join('<em>contre</em>')}</div></div>
+        <p class="grwin gs" data-k="win">${wt < 0 ? 'Égalité parfaite ! Tout le monde a gagné Noël !' : 'Victoire de l\u2019équipe ' + esc(S.teams[wt].n) + ' !'}</p>
+        <div class="fxbtn row gs" data-k="end" style="justify-content:center"><button data-grclose="1">Joyeux Noël !</button><button class="alt" data-grre="1">Rejouer la révélation</button></div>
+      </div>`;
+    document.body.appendChild(o);
+    o.addEventListener('click', ev => {
+      if (ev.target.closest('[data-grclose]')) { S.fx = null; o.remove(); save(); render(); }
+      else if (ev.target.closest('[data-grre]')) grandReveal();
+    });
+    const show = sel => o.querySelectorAll(sel).forEach(e => e.classList.add('on'));
+    const layer = o.querySelector('.fwl');
+    const burst = (k, big) => { for (let i = 0; i < k; i++) setTimeout(() => $('#gr') && firework(layer, 10 + Math.random() * 80, 8 + Math.random() * 45, big), i * 260); };
+    const count = () => o.querySelectorAll('[data-count]').forEach(el => {
+      const end = +el.dataset.count, t0 = performance.now(), dur = reduce ? 1 : 3200;
+      const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = Math.round(end * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+    const crown = () => { o.querySelectorAll('[data-team]').forEach(e => e.classList.toggle('win', wt < 0 || +e.dataset.team === wt)); };
+    if (reduce) { o.classList.add('still'); show('.gs'); o.querySelectorAll('.grrest .gs').forEach(e => e.classList.add('on')); count(); crown(); return; }
+    const at = (ms, fn) => setTimeout(() => { if ($('#gr') === o) fn(); }, ms);
+    o.classList.add('intro');
+    at(T.rest - 600, () => o.classList.remove('intro'));
+    o.querySelectorAll('.grrest .gs').forEach((e, i) => at(T.rest + i * 1100, () => { e.classList.add('on'); beep(520 + i * 40, .12); }));
+    at(T.p3 - 2400, () => drumroll(2300)); at(T.p3, () => { show('[data-k=p3]'); burst(2); });
+    at(T.p2 - 2200, () => drumroll(2100)); at(T.p2, () => { show('[data-k=p2]'); burst(3); });
+    at(T.p1 - 3400, () => { drumroll(3300); o.classList.add('dim'); });
+    at(T.p1, () => { o.classList.remove('dim'); show('[data-k=p1]'); show('[data-k=champ]'); burst(8, true); confetti(); jingle(); });
+    at(T.teams - 400, () => { o.querySelector('[data-k=teams]').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+    at(T.teams, () => { show('[data-k=teams]'); drumroll(3800); count(); });
+    at(T.win, () => { crown(); show('[data-k=win]'); burst(12, true); confetti(); setTimeout(confetti, 1800); jingle(); });
+    at(T.win + 1200, () => { show('[data-k=end]'); o.querySelector('[data-k=end]').scrollIntoView({behavior: 'smooth', block: 'end'}); });
+    for (let k = 0; k < 6; k++) at(T.win + 3000 + k * 1600, () => burst(3));
   }
   function confetti() {
     const c = document.createElement('div'); c.className = 'conf';
@@ -513,7 +590,7 @@ function startHost() {
     // Quiz
     else if (d.tv !== undefined) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; if (+d.tv === q[2]) { S.teams[S.quiz.turn % 2].b++; beep(990, .2); } else beep(200, .3); }
     else if (d.qrev) { const q = QUIZ[S.quiz.ord[S.quiz.i]]; S.quiz.rev = true; for (const [id, a] of Object.entries(S.quiz.ans)) if (a === q[2] && S.P[id]) S.P[id].s++; beep(990, .2); }
-    else if (d.qnext) { S.quiz.i++; S.quiz.rev = false; S.quiz.ans = {}; S.quiz.turn++; if (S.quiz.i >= S.quiz.ord.length) celebrate('Fin du quiz'); }
+    else if (d.qnext) { S.quiz.i++; S.quiz.rev = false; S.quiz.ans = {}; S.quiz.turn++; if (S.quiz.i >= S.quiz.ord.length) celebrate('Fin du quiz', 'quiz'); }
     else if (d.qrestart) { S.quiz = {ord: pickQuiz(), i: 0, rev: false, ans: {}, turn: 0}; }
     // Escape
     else if (d.estart) { S.esc = newEsc(); S.esc.on = true; S.esc.start = Date.now(); S.esc.T.forEach(T => T.since = S.esc.start); }
@@ -526,11 +603,12 @@ function startHost() {
       phReveal();
     }
     else if (d.pnext === 'm') { S.ph.phase = 'm'; }
-    else if (d.pnext === 'next') { S.ph.i++; S.ph.phase = 'y'; S.ph.ans = {}; S.ph.tv = [{}, {}]; if (S.ph.i >= S.ph.ord.length) celebrate('Fin du jeu des photos'); }
+    else if (d.pnext === 'next') { S.ph.i++; S.ph.phase = 'y'; S.ph.ans = {}; S.ph.tv = [{}, {}]; if (S.ph.i >= S.ph.ord.length) celebrate('Fin du jeu des photos', 'photos'); }
     else if (d.pstop) { S.ph = newPh(); }
     else if (d.pdel) { const id = d.pdel; S.photos = S.photos.filter(p => p.id !== id); pdb.del(id); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
     // Classement
-    else if (d.fx) { celebrate(d.fx); }
+    else if (d.fx) { celebrate(d.fx, d.fxk); }
+    else if (d.grand) { grandReveal(); return; }
     else if (d.fxclose) { S.fx = null; const o = $('#fx'); if (o) o.remove(); }
     else return;
     save(); render();
@@ -618,8 +696,8 @@ function startPhone(code) {
     const s = screen;
     if (!s) { app.innerHTML = `<div class="phone"><div class="card"><p class="mid">Connecté ! Regarde la télé, le jeu va commencer.</p></div></div>`; return; }
     const h = s.hdr || {};
-    const head = `<div class="ph-h"><div><b style="font-size:20px">${esc(h.n)}</b><br><span class="dot d${h.t}"></span> ${esc(h.team)} · ${h.s ?? 0} pt${h.s > 1 ? 's' : ''}</div>
-      <div style="text-align:right;font-weight:900">${esc((h.tn || [])[0])} ${(h.ts || [])[0] ?? 0}<br>${esc((h.tn || [])[1])} ${(h.ts || [])[1] ?? 0}</div></div>`;
+    const head = `<div class="ph-h"><div><b style="font-size:20px">${esc(h.n)}</b><br><span class="dot d${h.t}"></span> ${esc(h.team)} · ${h.s ?? '?'} pt${h.s > 1 ? 's' : ''}</div>
+      <div style="text-align:right;font-weight:900">${esc((h.tn || [])[0])} ${h.ts ? h.ts[0] : '?'}<br>${esc((h.tn || [])[1])} ${h.ts ? h.ts[1] : '?'}</div></div>`;
     let body = '';
     if (s.s === 'quiz') {
       body = `<div class="card"><span class="tag">Question ${s.n} / ${s.tot}</span><p class="mid"><b>${esc(s.q)}</b></p>

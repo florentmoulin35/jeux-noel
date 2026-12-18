@@ -32,7 +32,8 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 
 1. Branche le PC à la télé, ouvre l'adresse de la page dans Chrome, clique **Plein écran**.
 2. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer ; le bouton ⇄ change un joueur d'équipe. Un joueur sans téléphone peut être ajouté à la main.
-3. Passe d'un jeu à l'autre avec les onglets du haut. À la fin de chaque jeu, une animation annonce les scores des équipes, le podium individuel (1er, 2e, 3e) puis les autres joueurs. L'onglet **Classement final** montre les deux classements et relance l'animation.
+3. Passe d'un jeu à l'autre avec les onglets du haut. À la fin de chaque jeu, une animation annonce le **classement provisoire** : scores des équipes, podium individuel (1er, 2e, 3e) puis les autres joueurs.
+4. Après le récap du 3e jeu, le bouton **Place à la grande révélation finale** lance le grand final (environ 30 secondes, avec le son) : traîneau du Père Noël, aurore boréale, joueurs révélés du dernier au 4e, roulements de tambour, podium, feux d'artifice, puis l'équipe gagnante. Pendant le suspense, les téléphones cachent les scores. Elle se relance depuis l'onglet **Classement final**.
 4. **Nouvelle partie** remet les scores à zéro et crée un nouveau code de salle.
 
 Les téléphones et le PC doivent avoir internet (le Wi-Fi de la maison suffit).
