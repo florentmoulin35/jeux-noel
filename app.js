@@ -1391,7 +1391,7 @@ function startPhone(code) {
       body = `<div class="card" style="text-align:center"><p class="big ${s.ok ? 'okc' : 'err'}">${s.ok ? 'Bonne réponse ! +1' : s.none ? 'Pas de réponse…' : 'Raté !'}</p><p class="mid">La réponse était : <b>${esc(s.good)}</b></p>${s.ex ? `<p class="mid">${esc(s.ex)}</p>` : ''}</div>`;
     } else if (s.s === 'pp' || s.s === 'vf') {
       const head2 = `<div class="row" style="justify-content:space-between;align-items:center"><span class="tag">${s.s === 'pp' ? 'Question' : 'Affirmation'} ${s.n} / ${s.tot}</span>${chrono}</div>`;
-      const sent = s.s === 'pp' ? (s.mine !== null ? fmtN(s.mine) + (s.u ? ' ' + esc(s.u) : '') : '') : (s.mine !== null ? (s.mine ? 'Vrai' : 'Faux') : '');
+      const sent = s.s === 'pp' ? (s.mine != null ? fmtN(s.mine) + (s.u ? ' ' + esc(s.u) : '') : '') : (s.mine != null ? (s.mine ? 'Vrai' : 'Faux') : '');
       body = `<div class="card">${head2}<p class="mid"><b>${esc(s.q)}</b></p>` + (sent ? `<p class="mid okc" style="text-align:center">Réponse envoyée : <b>${sent}</b>. Attends la révélation sur la télé !</p></div>`
         : over ? `<p class="big err" style="text-align:center">Temps écoulé !</p></div>`
         : s.s === 'pp' ? `<form id="ppf"><input id="ppv" inputmode="decimal" placeholder="Ton nombre${s.u ? ' (' + esc(s.u) + ')' : ''}" autocomplete="off" style="font-size:26px;text-align:center"><button type="submit" style="width:100%;margin-top:10px">Valider</button></form></div>`
