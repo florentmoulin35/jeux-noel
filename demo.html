@@ -93,10 +93,13 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 .qr{background:#fff;border-radius:16px;padding:10px;display:inline-block;line-height:0}
 .qr svg{width:min(320px,70vw);height:auto}
 .timer{font-size:clamp(60px,9vw,150px);font-weight:900;line-height:1;color:var(--bg)}
-.phgame{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}
+.phgame{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,430px);gap:14px;align-items:stretch}
+main.wide{max-width:none}
+.phside{overflow:hidden;min-height:0}
 @media(max-width:900px){.phgame{grid-template-columns:minmax(0,1fr)}}
-.phframe{background:#1a0509;border-radius:24px;padding:12px;box-shadow:0 14px 0 #0003;display:grid;place-items:center;min-height:300px}
-.phframe img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain;border-radius:12px;border:10px solid #fff;box-shadow:0 8px 24px #0008}
+.phframe{background:#1a0509;border-radius:20px;padding:8px;box-shadow:0 10px 0 #0003;display:grid;place-items:center;min-height:300px;overflow:hidden}
+.phframe img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+@media(max-width:900px){.phframe img{height:auto;max-height:60vh}}
 .phl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:18px}
 .phi{border-radius:14px;background:#0000000a;overflow:hidden}
 .phi.warn{outline:3px solid #d6453d}
@@ -269,13 +272,13 @@ main{padding:8px max(2.4vw,14px) 12px;max-width:1600px;margin:0 auto}
 <div class="snow" aria-hidden="true"></div>
 <div id="app"><p style="padding:24px">Chargement de la soirée de Noël…</p></div>
 <script>/* Toujours la dernière version : si le site a été mis à jour, on recharge sans le cache. */
-window.NOEL_V='20261219202858';(function(){const phone=/[?&]salle=/.test(location.search);const go=v=>{const u=new URL(location.href);if(u.searchParams.get('r')===v)return false;u.searchParams.set('r',v);location.replace(u);return true;};const chk=first=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(!v||!/^\d+$/.test(v)||v===window.NOEL_V)return;if(first||phone){go(v);return;}if(!document.getElementById('newv')){const d=document.createElement('button');d.id='newv';d.textContent='Nouvelle version disponible : cliquer ici pour recharger';d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:200;background:#f3c244;color:#2a1a12;font-weight:900;padding:10px 18px;border-radius:99px;border:0';d.onclick=()=>go(v)||location.reload();document.body.appendChild(d);}}).catch(()=>{});chk(true);setInterval(()=>chk(false),30000);})();</script>
+window.NOEL_V='20261219205614';(function(){const phone=/[?&]salle=/.test(location.search);const go=v=>{const u=new URL(location.href);if(u.searchParams.get('r')===v)return false;u.searchParams.set('r',v);location.replace(u);return true;};const chk=first=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=v&&v.trim();if(!v||!/^\d+$/.test(v)||v===window.NOEL_V)return;if(first||phone){go(v);return;}if(!document.getElementById('newv')){const d=document.createElement('button');d.id='newv';d.textContent='Nouvelle version disponible : cliquer ici pour recharger';d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:200;background:#f3c244;color:#2a1a12;font-weight:900;padding:10px 18px;border-radius:99px;border:0';d.onclick=()=>go(v)||location.reload();document.body.appendChild(d);}}).catch(()=>{});chk(true);setInterval(()=>chk(false),30000);})();</script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script>window.FIREBASE_CONFIG = null; window.NOEL_DEMO = true;</script>
-<script src="data.js?v=20261219202858"></script>
-<script src="app.js?v=20261219202858"></script>
+<script src="data.js?v=20261219205614"></script>
+<script src="app.js?v=20261219205614"></script>
 </body>
 </html>
