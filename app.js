@@ -446,12 +446,12 @@ function startHost() {
       T.st++; T.hint = false; T.err = 0; T.lock = 0; T.since = Date.now(); beep(990, .2);
       // Chaque coffre : +1 pour chaque joueur de l'équipe, +1 de plus pour celui qui a trouvé le code.
       const mem = pls(t);
-      if (mem.length) mem.forEach(([, p]) => p.s++); else S.teams[t].b += 4;
-      if (pid && S.P[pid]) { S.P[pid].s++; T.by = S.P[pid].n; stat(pid, 'c'); } else { S.teams[t].b++; T.by = ''; }
+      if (mem.length) mem.forEach(([mid]) => gain('esc', mid, 1)); else gainT('esc', t, 4);
+      if (pid && S.P[pid]) { gain('esc', pid, 1); T.by = S.P[pid].n; stat(pid, 'c'); } else { gainT('esc', t, 1); T.by = ''; }
       if (T.st >= ENIGMES.length) {
         T.fin = Date.now(); e.rank.push(t);
         const bonus = e.rank.length === 1 ? 6 : 3;
-        if (mem.length) mem.forEach(([, p]) => p.s += bonus); else S.teams[t].b += bonus * 4;
+        if (mem.length) mem.forEach(([mid]) => gain('esc', mid, bonus)); else gainT('esc', t, bonus * 4);
       }
       return true;
     }
@@ -461,7 +461,7 @@ function startHost() {
     const T = S.esc.T[t];
     if (!S.esc.on || T.hint || T.st >= ENIGMES.length || Date.now() - T.since < HINT_MS - 500) return;
     T.hint = true; T.h++;
-    if (pid && S.P[pid]) { S.P[pid].s -= 1; stat(pid, 'h'); } else S.teams[t].b -= 1;
+    if (pid && S.P[pid]) { gain('esc', pid, -1); stat(pid, 'h'); } else gainT('esc', t, -1);
   }
 
   // ---------- Quiz et photos : chronos et révélations ----------
@@ -469,6 +469,22 @@ function startHost() {
   // ---------- Statistiques individuelles (titres du classement final) et messages à la télé ----------
   const stat = (id, k, n = 1) => { const p = S.P[id]; if (!p) return; p.st = p.st || {}; p.st[k] = (p.st[k] || 0) + n; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // Points gagnés, notés jeu par jeu : on peut ainsi remettre un seul jeu à zéro.
+  const gain = (g, id, n) => { const p = S.P[id]; if (!p) return; p.s += n; p.g = p.g || {}; p.g[g] = (p.g[g] || 0) + n; };
+  const gainT = (g, t, n) => { S.teams[t].b += n; S.tg = S.tg || {}; S.tg[g] = S.tg[g] || [0, 0]; S.tg[g][t] += n; };
+  const GSTATS = {quiz: ['q', 'qf'], pp: ['pp'], vf: ['vf'], esc: ['c', 'h'], photos: ['px', 'py', 'pm']};
+  const gameStarted = g => g === 'quiz' ? S.quiz.i >= 0 : g === 'pp' ? S.pp.i >= 0 : g === 'vf' ? S.vf.i >= 0 : g === 'esc' ? S.esc.on || S.esc.rank.length > 0 : g === 'photos' ? S.ph.ord.length > 0 : false;
+  const gamePts = g => Object.values(S.P).reduce((a, p) => a + ((p.g || {})[g] || 0), 0) + ((S.tg || {})[g] || [0, 0]).reduce((a, b) => a + b, 0);
+  function resetGame(g) {
+    for (const p of Object.values(S.P)) {
+      p.s -= (p.g || {})[g] || 0; if (p.g) delete p.g[g];
+      if (p.st) for (const k of GSTATS[g] || []) delete p.st[k];
+    }
+    const tg = (S.tg || {})[g]; if (tg) { S.teams[0].b -= tg[0]; S.teams[1].b -= tg[1]; delete S.tg[g]; }
+    if (g === 'quiz') S.quiz = newQuiz(); if (g === 'pp') S.pp = newPP(); if (g === 'vf') S.vf = newVF(); if (g === 'esc') S.esc = newEsc();
+    if (g === 'photos') { S.ph = newPh(); phManage = false; }
+    if (S.done) S.done[g] = false;
+  }
   const nm = id => S.P[id] ? S.P[id].n : '';
   const list = ids => { const n = ids.map(nm); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1]; };
   function quizQuip(q) {
@@ -513,12 +529,12 @@ function startHost() {
     const Q = S.quiz, q = QUIZ[Q.ord[Q.i]]; if (!q || Q.rev) return;
     Q.rev = true;
     Q.at = Q.at || {}; Q.streak = Q.streak || {};
-    for (const [id, a] of Object.entries(Q.ans)) if (a === q[2] && S.P[id]) { S.P[id].s++; stat(id, 'q'); }
+    for (const [id, a] of Object.entries(Q.ans)) if (a === q[2] && S.P[id]) { gain('quiz', id, 1); stat(id, 'q'); }
     for (const [id] of online()) Q.streak[id] = Q.ans[id] === q[2] ? (Q.streak[id] || 0) + 1 : 0;
     const fast = Object.keys(Q.ans).filter(id => Q.ans[id] === q[2] && S.P[id]).sort((a, b) => (Q.at[a] || 0) - (Q.at[b] || 0))[0];
     if (fast) stat(fast, 'qf');
     Q.msg = quizQuip(q);
-    if (Q.tv !== undefined && Q.tv === q[2]) S.teams[Q.turn % 2].b++;
+    if (Q.tv !== undefined && Q.tv === q[2]) gainT('quiz', Q.turn % 2, 1);
     beep(990, .2);
   }
   // ---------- Le plus proche gagne ----------
@@ -529,7 +545,7 @@ function startHost() {
     const L = Object.entries(G.ans).filter(([id]) => S.P[id]).map(([id, v]) => ({id, v, d: Math.abs(v - q[1])})).sort((a, b) => a.d - b.d);
     L.forEach((x, k) => x.r = k && L[k - 1].d === x.d ? L[k - 1].r : k + 1); // rang partagé en cas d'égalité
     G.pts = {};
-    for (const x of L) { const pt = [0, 3, 2, 1][x.r] || 0; if (pt) { G.pts[x.id] = pt; S.P[x.id].s += pt; } if (x.r === 1) stat(x.id, 'pp'); }
+    for (const x of L) { const pt = [0, 3, 2, 1][x.r] || 0; if (pt) { G.pts[x.id] = pt; gain('pp', x.id, pt); } if (x.r === 1) stat(x.id, 'pp'); }
     G.list = L.map(x => [x.id, x.v]);
     const best = L.filter(x => x.r === 1).map(x => x.id), exact = L.filter(x => x.d === 0).map(x => x.id);
     G.msg = !L.length ? '' : exact.length ? `🎯 Dans le mille pour ${list(exact)} : le nombre exact !`
@@ -542,7 +558,7 @@ function startHost() {
   function vfReveal() {
     const G = S.vf, q = VF[G.ord[G.i]]; if (!q || G.rev) return;
     G.rev = true;
-    for (const [id, a] of Object.entries(G.ans)) if (a === q[1] && S.P[id]) { S.P[id].s++; stat(id, 'vf'); }
+    for (const [id, a] of Object.entries(G.ans)) if (a === q[1] && S.P[id]) { gain('vf', id, 1); stat(id, 'vf'); }
     const ids = online().map(([id]) => id), good = ids.filter(id => G.ans[id] === q[1]).sort((a, b) => (G.at[a] || 0) - (G.at[b] || 0));
     G.msg = !ids.length ? '' : good.length === ids.length && ids.length > 1 ? pick(['🎉 Tout le monde avait raison !', '🎉 Impossible de vous piéger !'])
       : !good.length ? pick(['😅 Tout le monde s\u2019est fait avoir !', '🎁 Piège parfait : personne n\u2019a trouvé !'])
@@ -556,10 +572,10 @@ function startHost() {
     if (!online().length) for (const t of [0, 1]) {
       const y = parseInt(($('#pty' + t) || {}).value, 10), m = parseInt(($('#ptm' + t) || {}).value, 10);
       ph.tv[t] = {y: isNaN(y) ? null : y, m: isNaN(m) ? null : m};
-      S.teams[t].b += phPts(ph.tv[t], cur);
+      gainT('photos', t, phPts(ph.tv[t], cur));
     }
     for (const [id, a] of Object.entries(ph.ans)) if (S.P[id]) {
-      const pts = phPts(a, cur); S.P[id].s += pts;
+      const pts = phPts(a, cur); gain('photos', id, pts);
       if (pts === 3) stat(id, 'px'); if (a.y === cur.y) stat(id, 'py'); if (a.m === cur.m) stat(id, 'pm');
     }
     ph.msg = photoQuip(cur);
@@ -611,13 +627,19 @@ function startHost() {
     const main = $('#main');
     const keep = {}; main.querySelectorAll('input[id]:not([type=file]),select[id]').forEach(i => keep[i.id] = i.value);
     const focus = document.activeElement && document.activeElement.id;
-    main.innerHTML = '<div id="fit">' + ({accueil: vAccueil, quiz: vQuiz, pp: vPP, vf: vVF, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)() + '</div>';
+    main.innerHTML = '<div id="fit">' + resetBar() + ({accueil: vAccueil, quiz: vQuiz, pp: vPP, vf: vVF, esc: vEsc, photos: vPhotos, final: vFinal}[S.view] || vAccueil)() + '</div>';
     for (const [k, v] of Object.entries(keep)) { const i = document.getElementById(k); if (i && !i.dataset.fixed) i.value = v; }
     if (focus) { const f = document.getElementById(focus); if (f && /INPUT|SELECT/.test(f.tagName) && f.type !== 'file') f.focus(); }
     if (S.view === 'accueil') drawQR();
     main.querySelectorAll('img[data-pid]').forEach(async im => { im.src = await photoUrl(im.dataset.pid); im.onload = fitMain; });
     tick();
     fitMain();
+  }
+  function resetBar() {
+    const g = {quiz: 'quiz', pp: 'pp', vf: 'vf', esc: 'esc', photos: 'photos'}[S.view];
+    if (!g || !gameStarted(g) || (g === 'photos' && phManage)) return '';
+    const n = gamePts(g);
+    return `<div class="rzbar"><span>Points donnés dans ce jeu : <b>${n}</b></span><button class="ghost" data-greset="${g}">↺ Remettre ce jeu à zéro</button></div>`;
   }
   // Tout l'écran télé tient sans défilement, sauf la préparation des photos (liste longue, hors de la vue des joueurs).
   function fitMain() {
@@ -1139,6 +1161,10 @@ function startHost() {
     else if (d.v === 'final') { confirmFinal(); return; }
     else if (d.v) { S.view = d.v; }
     else if (d.go) { S.view = d.go; }
+    else if (d.greset) {
+      if (!d.confirm) { d.confirm = '1'; b.textContent = 'Cliquez encore : ce jeu repart du début et ses points sont retirés'; b.classList.remove('ghost'); b.classList.add('danger'); return; }
+      resetGame(d.greset);
+    }
     else if (d.open) { S.open = S.open === false; if (room) room.child('meta/open').set(S.open); }
     else if (d.sc) { const [t, n] = d.sc.split(':').map(Number); S.teams[t].b += n; }
     else if (d.adm) { admOpen = !admOpen; renderAdm(); return; }
@@ -1158,28 +1184,28 @@ function startHost() {
     }
     else if (d.reset) {
       if (!d.confirm) { d.confirm = '1'; b.textContent = 'Cliquez encore pour confirmer'; return; }
-      const keepP = S.P, keepPh = S.photos; S = fresh(); S.P = keepP; S.photos = keepPh; for (const p of Object.values(S.P)) { p.s = 0; p.st = {}; } connectRoom();
+      const keepP = S.P, keepPh = S.photos; S = fresh(); S.P = keepP; S.photos = keepPh; for (const p of Object.values(S.P)) { p.s = 0; p.st = {}; p.g = {}; } connectRoom();
     }
     // Quiz
     else if (d.qgo) { qStart(0); }
     else if (d.tv !== undefined) { if (!S.quiz.rev) { S.quiz.tv = +d.tv; qReveal(); } }
     else if (d.qrev) { qReveal(); }
     else if (d.qnext) { S.quiz.turn++; if (S.quiz.i + 1 < S.quiz.ord.length) qStart(S.quiz.i + 1); else { S.quiz.i++; } }
-    else if (d.qrestart) { S.quiz = newQuiz(); }
+    else if (d.qrestart) { resetGame('quiz'); }
     // Le plus proche
     else if (d.ppgo) { ppStart(0); }
     else if (d.pprev) { ppReveal(); }
     else if (d.ppnext) { if (S.pp.i + 1 < S.pp.ord.length) ppStart(S.pp.i + 1); else S.pp.i++; }
-    else if (d.pprestart) { S.pp = newPP(); }
+    else if (d.pprestart) { resetGame('pp'); }
     // Vrai ou faux
     else if (d.vfgo) { vfStart(0); }
     else if (d.vfrev) { vfReveal(); }
     else if (d.vfnext) { if (S.vf.i + 1 < S.vf.ord.length) vfStart(S.vf.i + 1); else S.vf.i++; }
-    else if (d.vfrestart) { S.vf = newVF(); }
+    else if (d.vfrestart) { resetGame('vf'); }
     // Escape
     else if (d.estart) { S.esc = newEsc(); S.esc.on = true; S.esc.start = Date.now(); S.esc.T.forEach(T => T.since = S.esc.start); }
     else if (d.ehint) { hint(+d.ehint); }
-    else if (d.ereset) { S.esc = newEsc(); }
+    else if (d.ereset) { resetGame('esc'); }
     // Photos
     else if (d.pman) { askAdmin(() => { phManage = true; render(); }); return; }
     else if (d.phide) { phManage = false; }
