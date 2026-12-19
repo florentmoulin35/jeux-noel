@@ -645,18 +645,8 @@ function startHost() {
   function fitMain() {
     const main = $('#main'), f = $('#fit'); if (!main || !f) return;
     const prep = S.view === 'photos' && phManage;
-    const g = S.view === 'photos' && !prep ? f.querySelector('.phgame') : null;
-    main.classList.toggle('wide', !!g);
     if (prep) { f.style.zoom = ''; return; }
     const cs = getComputedStyle(main);
-    if (g && innerWidth > 900) {
-      // Jeu des photos : la photo prend toute la place libre, le panneau de droite s'adapte.
-      f.style.zoom = '';
-      g.style.height = Math.max(320, innerHeight - g.getBoundingClientRect().top - parseFloat(cs.paddingBottom)) + 'px';
-      const side = g.querySelector('.phside'), sin = side && side.querySelector('.phsin');
-      if (sin) { const ss = getComputedStyle(side); fitBox(sin, side.clientHeight - parseFloat(ss.paddingTop) - parseFloat(ss.paddingBottom), .4); }
-      return;
-    }
     fitBox(f, innerHeight - main.getBoundingClientRect().top - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
   }
   addEventListener('resize', () => { fitMain(); document.querySelectorAll('.fx').forEach(fitOverlay); });
@@ -874,8 +864,8 @@ function startHost() {
         <div class="row" style="margin-top:20px"><button data-pnext="1">${ph.i + 1 < ph.ord.length ? 'Photo suivante' : 'Terminer le jeu'}</button></div>`;
     return `<div class="phgame">
       <section class="phframe"><img data-pid="${cur.id}" alt="Photo de famille à dater"></section>
-      <section class="card phside"><div class="phsin"><div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Photo ${ph.i + 1} / ${ph.ord.length}</span>${ph.phase === 'ask' ? `<span class="chrono" id="pht">${Math.max(0, Math.ceil((ph.end - Date.now()) / 1000))}</span>` : ''}</div><div style="margin-top:14px">${side}</div>
-        <p style="margin-top:24px"><button class="alt" data-pstop="1">Arrêter la partie</button></p></div></section>
+      <section class="card"><div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Photo ${ph.i + 1} / ${ph.ord.length}</span>${ph.phase === 'ask' ? `<span class="chrono" id="pht">${Math.max(0, Math.ceil((ph.end - Date.now()) / 1000))}</span>` : ''}</div><div style="margin-top:14px">${side}</div>
+        <p style="margin-top:24px"><button class="alt" data-pstop="1">Arrêter la partie</button></p></section>
     </div>`;
   }
   async function addPhotos(files) {
