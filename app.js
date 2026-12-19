@@ -367,7 +367,7 @@ function startHost() {
         const Q = S.quiz, q = QUIZ[Q.ord[Q.i]];
         if (Q.i < 0) return att('Quiz de Noël : ' + Q.ord.length + ' questions, ' + QUIZ_MS / 1000 + ' secondes par question. Prépare-toi !');
         if (!q) return att('Le quiz est terminé ! Regarde la télé.');
-        if (!Q.rev) return {s: 'quiz', n: Q.i + 1, tot: Q.ord.length, q: q[0], o: q[1], mine: Q.ans[id] ?? -1, left: Math.max(0, Q.end - Date.now()), hdr};
+        if (!Q.rev) return {s: 'quiz', n: Q.i + 1, tot: Q.ord.length, q: q[0], o: q[1], mine: Q.ans[id] ?? -1, k: Q.end, left: Math.max(0, Q.end - Date.now()), hdr};
         const mine = Q.ans[id];
         return {s: 'quizr', ok: mine === q[2], none: mine === undefined, good: q[1][q[2]], hdr};
       }
@@ -375,7 +375,7 @@ function startHost() {
         const G = S.pp, q = PROCHE[G.ord[G.i]];
         if (G.i < 0) return att('Le plus proche gagne : ' + G.ord.length + ' questions. Tape le nombre qui te semble le plus proche ! Les 3 plus proches marquent 3, 2 et 1 points.');
         if (!q) return att('Le plus proche gagne est terminé ! Regarde la télé.');
-        if (!G.rev) return {s: 'pp', n: G.i + 1, tot: G.ord.length, q: q[0], u: q[2], mine: G.ans[id] ?? null, left: Math.max(0, G.end - Date.now()), hdr};
+        if (!G.rev) return {s: 'pp', n: G.i + 1, tot: G.ord.length, q: q[0], u: q[2], mine: G.ans[id] ?? null, k: G.end, left: Math.max(0, G.end - Date.now()), hdr};
         const mine = G.ans[id], pts = (G.pts || {})[id] || 0;
         return att(`La réponse était ${fmtN(q[1])}${q[2] ? ' ' + q[2] : ''}. ` + (mine === undefined ? 'Pas de réponse.' : `Tu avais dit ${fmtN(mine)}` + (pts ? ` : +${pts} !` : '.')));
       }
@@ -383,7 +383,7 @@ function startHost() {
         const G = S.vf, q = VF[G.ord[G.i]];
         if (G.i < 0) return att('Vrai ou faux de Noël : ' + G.ord.length + ' affirmations, ' + VF_MS / 1000 + ' secondes pour chacune. Prépare-toi !');
         if (!q) return att('Le vrai ou faux est terminé ! Regarde la télé.');
-        if (!G.rev) return {s: 'vf', n: G.i + 1, tot: G.ord.length, q: q[0], mine: G.ans[id] ?? null, left: Math.max(0, G.end - Date.now()), hdr};
+        if (!G.rev) return {s: 'vf', n: G.i + 1, tot: G.ord.length, q: q[0], mine: G.ans[id] ?? null, k: G.end, left: Math.max(0, G.end - Date.now()), hdr};
         const mine = G.ans[id];
         return {s: 'quizr', ok: mine === q[1], none: mine === undefined, good: q[1] ? 'Vrai' : 'Faux', ex: q[2], hdr};
       }
@@ -398,7 +398,7 @@ function startHost() {
         const ph = S.ph, cur = curPhoto(), a = ph.ans[id];
         if (!cur) return att('Jeu des photos : regarde la télé.');
         const n = ph.i + 1, tt = ph.ord.length;
-        if (ph.phase === 'ask') return {s: 'ph', n, tot: tt, mine: a || null, r: yearRange(), left: Math.max(0, ph.end - Date.now()), hdr};
+        if (ph.phase === 'ask') return {s: 'ph', n, tot: tt, mine: a || null, r: yearRange(), k: ph.end, left: Math.max(0, ph.end - Date.now()), hdr};
         const sc = a ? phPts(a, cur) : 0;
         return att(`C'était en ${MOIS[cur.m - 1]} ${cur.y}. ` + (!a ? 'Pas de réponse.' : sc === 3 ? 'Année et mois justes : +3 !' : sc ? (a.y === cur.y ? 'Bonne année, +1 !' : 'Bon mois, +1 !') : `Tu avais dit ${MOIS[a.m - 1]} ${a.y}.`));
       }
@@ -1330,7 +1330,7 @@ function startPhone(code) {
   const pid = authUid || store.get('noel-pid', null) || ('p' + rid(10));
   if (!authUid) store.set('noel-pid', pid);
   let me = store.get('noel-me-' + code, null);
-  let screen = null, hintAt = 0, hintKey = '', lockAt = 0, lockKey = 0, yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
+  let ppKey = '', screen = null, hintAt = 0, hintKey = '', lockAt = 0, lockKey = 0, yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
   if (!db) {
     app.innerHTML = `<div class="phone"><div class="card"><h1 class="fest" style="color:var(--bg)">Oups</h1><p class="mid">La connexion au jeu n'est pas configurée. Préviens l'organisateur (fichier config.js).</p></div></div>`;
     return;
@@ -1404,7 +1404,7 @@ function startPhone(code) {
       <div style="text-align:right;font-weight:900">${esc((h.tn || [])[0])} ${h.ts ? h.ts[0] : '?'}<br>${esc((h.tn || [])[1])} ${h.ts ? h.ts[1] : '?'}</div></div>`;
     let body = '';
     const TIMED = ['quiz', 'ph', 'pp', 'vf'];
-    const ck = s.s + ':' + s.n;
+    const ck = s.s + ':' + s.n + ':' + (s.k || 0);
     if (TIMED.includes(s.s) && ck !== cKey) { cKey = ck; cEnd = Date.now() + (s.left || 0); }
     const over = TIMED.includes(s.s) && Date.now() >= cEnd;
     const chrono = `<div class="chrono" id="pc" aria-live="off">${Math.max(0, Math.ceil((cEnd - Date.now()) / 1000))}</div>`;
@@ -1434,7 +1434,7 @@ function startPhone(code) {
         ${s.indice ? '' : `<button class="alt" id="hb" style="width:100%;margin-top:10px" disabled>Indice</button>`}</div>`;
     } else if (s.s === 'ph') {
       const [lo, hi] = s.r || [2000, 2026];
-      if (gKey !== String(s.n)) { gKey = String(s.n); mGuess = 0; }
+      if (gKey !== s.n + ':' + s.k) { gKey = s.n + ':' + s.k; mGuess = 0; }
       if (yGuess === null || yGuess < lo || yGuess > hi) yGuess = Math.round((lo + hi) / 2);
       const head2 = `<div class="row" style="justify-content:space-between;align-items:center"><span class="tag">Photo ${s.n} / ${s.tot}</span>${chrono}</div>`;
       body = s.mine ? `<div class="card" style="text-align:center">${head2}<p class="mid">Réponse envoyée</p><p class="big">${MOIS[s.mine.m - 1]} ${s.mine.y}</p><p class="mid">Attends la révélation sur la télé !</p></div>`
@@ -1453,10 +1453,10 @@ function startPhone(code) {
     } else {
       body = `<div class="card"><p class="mid">${esc(s.msg)}</p></div>`;
     }
-    const keep = $('#cv') ? $('#cv').value : '', keepPP = $('#ppv') ? $('#ppv').value : '';
+    const keep = $('#cv') ? $('#cv').value : '', keepPP = $('#ppv') && ppKey === ck ? $('#ppv').value : '';
     app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p><div class="credit"><b>Noël Moulin</b> 2026</div></div>`;
     if ($('#cv')) $('#cv').value = keep;
-    if ($('#ppv')) { $('#ppv').value = keepPP; }
+    if ($('#ppv')) { $('#ppv').value = keepPP; } ppKey = ck;
     if ($('#ppf')) $('#ppf').onsubmit = e => { e.preventDefault(); const raw = $('#ppv').value.toLowerCase(), mul = /milliard/.test(raw) ? 1e9 : /million/.test(raw) ? 1e6 : /mille|\dk\b/.test(raw) ? 1e3 : 1; const v = Math.round(parseFloat(raw.replace(/[\s\u00a0.]/g, '').replace(',', '.')) * mul * 100) / 100; if (!Number.isFinite(v) || Date.now() >= cEnd) return; send({a: 'pp', v}); if (navigator.vibrate) navigator.vibrate(40); };
     app.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { if (Date.now() >= cEnd) return; send({a: 'vf', v: b.dataset.vf === '1'}); if (navigator.vibrate) navigator.vibrate(40); });
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
