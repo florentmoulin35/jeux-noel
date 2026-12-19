@@ -3,8 +3,8 @@
 // Nombre de questions tirées au sort à chaque partie (mélange de Facile, Moyen et Expert)
 window.QUIZ_NB = 20;
 
-// Barème sur environ 125 points par joueur : Quiz 20 + Le plus proche 15 + Vrai ou faux 10 + Escape game 20 + Photos 60.
-// Quiz : 20 questions × 1 point. Le plus proche : 5 questions, 3 points au plus proche, 2 au 2e, 1 au 3e.
+// Barème sur environ 140 points par joueur : Quiz 20 + Le plus proche 30 + Vrai ou faux 10 + Escape game 20 + Photos 60.
+// Quiz : 20 questions × 1 point. Le plus proche : 10 questions, 3 points au plus proche, 2 au 2e, 1 au 3e.
 // Vrai ou faux : 10 affirmations × 1 point. Escape game : 10 coffres × 1 point + bonus d'arrivée 6 (ou 3) + bonus de code trouvé (environ 20).
 // Photos : PHOTOS_NB photos × 3 points max (année juste 1, mois juste 1, les deux 3) = 60.
 window.PHOTOS_NB = 20;
@@ -39,7 +39,6 @@ window.QUIZ = [
   ["Saint Nicolas était évêque de quelle ville ?", ["Rome", "Myre", "Bari", "Antioche"], 1, "Expert"],
   ["Dans Le Père Noël est une ordure, quelle actrice joue Thérèse ?", ["Josiane Balasko", "Marie-Anne Chazel", "Anémone", "Valérie Lemercier"], 2, "Expert"],
   ["Quand les orthodoxes russes fêtent-ils Noël ?", ["Le 24 décembre", "Le 25 décembre", "Le 1er janvier", "Le 7 janvier"], 3, "Expert"],
-  ["Quelle marque a popularisé le Père Noël tout en rouge dans ses publicités des années 1930 ?", ["Pepsi", "Coca-Cola", "Nestlé", "Kellogg's"], 1, "Expert"],
   ["En quelle année est sorti le film Maman, j'ai raté l'avion ?", ["1986", "1990", "1994", "1998"], 1, "Expert"]
 ];
 
@@ -75,17 +74,19 @@ window.FAMILLE = {
 
 // Jeu 2 « Le plus proche gagne » : chacun tape un nombre, les plus proches marquent 3, 2 et 1 points.
 // [question, bonne réponse (nombre), unité affichée après le nombre, anecdote]
-window.PROCHE_NB = 5;
+window.PROCHE_NB = 10;
 window.PROCHE_CHRONO = 30;
 window.PROCHE = [
   ["Dans la chanson « Les douze jours de Noël », combien de cadeaux reçoit-on en tout ?", 364, "cadeaux", "1 le 1er jour, 1 + 2 le 2e, 1 + 2 + 3 le 3e… presque un cadeau par jour de l'année !"],
+  ["Combien pèse un renne mâle adulte, en moyenne ?", 150, "kg", "Entre 100 et 180 kg environ : il en faut, des muscles, pour tirer un traîneau !"],
+  ["Combien d'ampoules LED décorent le sapin du Rockefeller Center, à New York ?", 50000, "ampoules", "Plus de 50 000 LED multicolores, sur près de 8 km de guirlandes."],
+  ["Combien de cristaux Swarovski recouvrent l'étoile au sommet du sapin du Rockefeller Center ?", 3000000, "cristaux", "3 millions de cristaux, sur une étoile de 400 kg !"],
+  ["Quelle hauteur faisait le sapin du Rockefeller Center à New York en 2025 ?", 23, "mètres", "75 pieds, soit environ 23 mètres : un épicéa de Norvège de 11 tonnes."],
+  ["En quelle année Coca-Cola a-t-il publié sa première publicité avec le Père Noël tout en rouge, dessiné par Haddon Sundblom ?", 1931, "", "Sundblom a dessiné le Père Noël de Coca-Cola de 1931 à 1964."],
   ["En quelle année Tino Rossi a-t-il chanté « Petit Papa Noël » pour la première fois ?", 1946, "", "La chanson a été créée pour le film « Destins ». C'est l'un des disques les plus vendus en France."],
   ["En quelle année est sorti le film « Le Père Noël est une ordure » ?", 1982, "", "D'abord une pièce de théâtre de la troupe du Splendid, jouée dès 1979."],
   ["En quelle année Tchaïkovski a-t-il présenté le ballet « Casse-Noisette » pour la première fois ?", 1892, "", "Première à Saint-Pétersbourg, en décembre 1892."],
-  ["En quelle année a été publiée la chanson « Jingle Bells » ?", 1857, "", "Elle s'appelait alors « One Horse Open Sleigh »."],
-  ["En quelle année La Poste a-t-elle créé le secrétariat du Père Noël, qui répond aux lettres des enfants ?", 1962, "", "Françoise Dolto a écrit la première réponse du Père Noël."],
-  ["En quelle année est sorti le film « Le Grinch » avec Jim Carrey ?", 2000, "", "Le maquillage de Jim Carrey demandait plusieurs heures chaque jour."],
-  ["En quelle année est sorti le dessin animé « La Reine des neiges » ?", 2013, "", "Il s'inspire d'un conte d'Andersen, « La Reine des neiges »."]
+  ["En quelle année La Poste a-t-elle créé le secrétariat du Père Noël, qui répond aux lettres des enfants ?", 1962, "", "Françoise Dolto a écrit la première réponse du Père Noël."]
 ];
 
 // Jeu 3 « Vrai ou faux de Noël » : 1 point par bonne réponse.

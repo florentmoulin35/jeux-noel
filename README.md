@@ -39,7 +39,7 @@ Tout s'adapte à la taille de l'écran : aucune page ne demande de faire défile
 4. Onglet **Joueurs** : chacun scanne le QR code et tape son prénom. L'équipe (Rennes ou Lutins) est choisie automatiquement pour équilibrer. Un joueur sans téléphone peut être ajouté à la main.
 5. Les jeux ne démarrent que quand l'administrateur clique sur leur bouton de lancement :
    - **Quiz** : 30 secondes par question, chrono visible sur la télé et sur les téléphones. La télé montre en direct qui a répondu (✓) et qui n'a pas encore répondu (…). La réponse s'affiche à la fin des 30 s, ou dès que tout le monde a répondu. L'administrateur passe à la question suivante.
-   - **Le plus proche gagne** : 5 questions dont la réponse est un nombre, 30 secondes. Le plus proche marque 3 points, le 2e 2 points, le 3e 1 point.
+   - **Le plus proche gagne** : 10 questions dont la réponse est un nombre, 30 secondes. Le plus proche marque 3 points, le 2e 2 points, le 3e 1 point.
    - **Vrai ou faux** : 10 affirmations, 15 secondes chacune, 1 point par bonne réponse.
    - **Escape game** : pas de chrono. Le bouton indice s'active 30 s après l'arrivée sur un coffre. Après un mauvais code, l'équipe est bloquée 10 s.
    - **Photos** : la liste des photos est cachée pour ne rien dévoiler ; le bouton **Ajouter ou modifier les photos** redemande le code administrateur. 30 secondes par photo pour choisir l'année et le mois, puis plus aucune réponse n'est acceptée. La date s'affiche dès la fin du chrono, ou dès que tout le monde a répondu. La photo reste affichée : l'administrateur passe à la suivante quand il veut.

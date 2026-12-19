@@ -269,7 +269,7 @@ function startHost() {
   });
   let S = store.get('noel-host', null);
   if (!S || S.v !== 3) { const old = S; S = fresh(); if (old && old.code) { S.code = old.code; S.P = old.P || {}; for (const p of Object.values(S.P)) p.s = 0; } }
-  if (!S.pp) S.pp = newPP(); if (!S.vf) S.vf = newVF();
+  if (!S.pp || (S.pp.i < 0 && S.pp.ord.length !== Math.min((window.PROCHE || []).length, window.PROCHE_NB || 5))) S.pp = newPP(); if (!S.vf) S.vf = newVF();
   // Page de démo (demo.html) : joueurs fictifs, rien n'est enregistré.
   const DEMO = !!window.NOEL_DEMO;
   if (DEMO) {
@@ -1398,7 +1398,7 @@ function startPhone(code) {
     app.innerHTML = `<div class="phone">${head}${body}<p style="text-align:center;margin-top:20px"><button class="ghost" id="chg">Changer de prénom</button></p><div class="credit"><b>Noël Moulin</b> 2026</div></div>`;
     if ($('#cv')) $('#cv').value = keep;
     if ($('#ppv')) { $('#ppv').value = keepPP; }
-    if ($('#ppf')) $('#ppf').onsubmit = e => { e.preventDefault(); const v = parseFloat($('#ppv').value.replace(/[\s\u00a0]/g, '').replace(',', '.')); if (!Number.isFinite(v) || Date.now() >= cEnd) return; send({a: 'pp', v}); if (navigator.vibrate) navigator.vibrate(40); };
+    if ($('#ppf')) $('#ppf').onsubmit = e => { e.preventDefault(); const raw = $('#ppv').value.toLowerCase(), mul = /milliard/.test(raw) ? 1e9 : /million/.test(raw) ? 1e6 : /mille|\dk\b/.test(raw) ? 1e3 : 1; const v = Math.round(parseFloat(raw.replace(/[\s\u00a0.]/g, '').replace(',', '.')) * mul * 100) / 100; if (!Number.isFinite(v) || Date.now() >= cEnd) return; send({a: 'pp', v}); if (navigator.vibrate) navigator.vibrate(40); };
     app.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { if (Date.now() >= cEnd) return; send({a: 'vf', v: b.dataset.vf === '1'}); if (navigator.vibrate) navigator.vibrate(40); });
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { send({a: 'ans', i: +b.dataset.a}); if (navigator.vibrate) navigator.vibrate(40); });
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cv').value.trim(); if (v) { send({a: 'code', v: v.slice(0, 30)}); $('#cv').value = ''; } };
