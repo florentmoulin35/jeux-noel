@@ -11,16 +11,17 @@ Sans configuration, la page marche déjà en **mode télé** (on joue à la sour
 1. Va sur https://console.firebase.google.com et connecte-toi avec ton compte Google.
 2. **Créer un projet** → nom : `jeux-noel` → tu peux désactiver Google Analytics → Créer.
 3. Menu de gauche : **Créer** → **Realtime Database** → **Créer une base de données** → emplacement **Belgique (europe-west1)** → choisis **Démarrer en mode verrouillé** → Activer.
-4. Onglet **Règles** de la base : remplace tout par le contenu du fichier `database.rules.json` de ce dépôt, puis **Publier**.
-5. Retourne sur la page d'accueil du projet (roue crantée → **Paramètres du projet**) → en bas, **Vos applications** → icône **</>** (Web) → surnom `jeux` → **Enregistrer l'application** (pas besoin de Firebase Hosting).
-6. Firebase affiche un bloc `const firebaseConfig = { ... }`. Copie tout ce qu'il y a entre les accolades.
-7. Sur GitHub, ouvre le fichier `config.js` de ce dépôt → crayon (Modifier) → remplace `window.FIREBASE_CONFIG = null;` par :
+4. Menu de gauche : **Créer** → **Authentication** → **Commencer** → onglet **Mode de connexion** → **Anonyme** → **Activer** → Enregistrer. (Chaque appareil reçoit ainsi un identifiant secret, sans compte ni mot de passe.)
+5. Onglet **Règles** de la Realtime Database : remplace tout par le contenu du fichier `database.rules.json` de ce dépôt, puis **Publier**. Fais-le après l'étape 4, sinon plus rien ne peut se connecter.
+6. Retourne sur la page d'accueil du projet (roue crantée → **Paramètres du projet**) → en bas, **Vos applications** → icône **</>** (Web) → surnom `jeux` → **Enregistrer l'application** (pas besoin de Firebase Hosting).
+7. Firebase affiche un bloc `const firebaseConfig = { ... }`. Copie tout ce qu'il y a entre les accolades.
+8. Sur GitHub, ouvre le fichier `config.js` de ce dépôt → crayon (Modifier) → remplace `window.FIREBASE_CONFIG = null;` par :
    ```js
    window.FIREBASE_CONFIG = { ...ce que tu as copié... };
    ```
    Vérifie que la ligne `databaseURL` est bien là (sinon, copie l'adresse affichée en haut de l'onglet Données de la Realtime Database). Puis **Commit changes**.
 
-> La clé `apiKey` de Firebase n'est pas un secret : elle est faite pour être visible dans une page web. Les règles limitent l'accès au dossier des parties.
+> La clé `apiKey` de Firebase n'est pas un secret : elle est faite pour être visible dans une page web. Ce sont les règles qui protègent la partie : seul le PC de la télé pilote le jeu et donne les points, chaque téléphone ne peut envoyer que ses propres réponses, et personne ne peut lire ou effacer les autres joueurs. Le bouton **Fermer les inscriptions** (onglet Joueurs) empêche un inconnu de rejoindre la partie en cours.
 
 ## Étape 2 · Mettre la page en ligne avec GitHub Pages
 

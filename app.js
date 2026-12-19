@@ -236,6 +236,18 @@ let db = null;
 try {
   if (window.FIREBASE_CONFIG && window.firebase) { firebase.initializeApp(window.FIREBASE_CONFIG); db = firebase.database(); }
 } catch (e) { console.warn('Firebase indisponible', e); db = null; }
+// Connexion anonyme : chaque appareil reçoit un identifiant secret. Les règles de la base s'en servent
+// pour que chaque téléphone n'écrive que ses propres réponses, et que seule la télé pilote la partie.
+let authUid = null;
+const authReady = !db || !firebase.auth ? Promise.resolve(null) : new Promise(ok => {
+  let done = false; const fin = u => { if (done) return; done = true; authUid = u ? u.uid : null; ok(authUid); };
+  const t = setTimeout(() => fin(null), 10000);
+  try {
+    const a = firebase.auth();
+    a.onAuthStateChanged(u => { if (u) { clearTimeout(t); fin(u); } });
+    a.signInAnonymously().catch(e => { console.warn('Connexion anonyme impossible', e); clearTimeout(t); fin(null); });
+  } catch (e) { console.warn('Connexion anonyme impossible', e); fin(null); }
+});
 
 const params = new URLSearchParams(location.search);
 const roomParam = (params.get('salle') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -307,11 +319,20 @@ function startHost() {
   // ---------- Synchro avec les téléphones ----------
   let room = null, lastPush = '';
   const joinUrl = () => location.origin + location.pathname + '?salle=' + S.code;
+  let tries = 0;
   function connectRoom() {
     if (!db) return;
     if (room) { room.child('players').off(); room.child('inbox').off(); }
-    room = db.ref('rooms/' + S.code);
-    room.child('meta').set({created: firebase.database.ServerValue.TIMESTAMP});
+    const code = S.code;
+    room = db.ref('rooms/' + code);
+    authReady.then(uid => room.child('meta').set({created: firebase.database.ServerValue.TIMESTAMP, host: uid, open: S.open !== false}).then(() => { if (S.code === code) listen(); }, e => {
+      // Salle déjà prise par un autre appareil (autre navigateur) : on en crée une nouvelle.
+      console.warn('Salle refusée', e);
+      if (S.code === code && tries++ < 5) { S.code = rid(4); save(); connectRoom(); render(); }
+    }));
+  }
+  function listen() {
+    tries = 0;
     room.child('players').on('value', snap => {
       const v = snap.val() || {};
       for (const [id, p] of Object.entries(v)) {
@@ -325,7 +346,7 @@ function startHost() {
       render();
     });
     room.child('inbox').on('child_added', snap => { const m = snap.val(); snap.ref.remove(); if (m) act(m); });
-    lastPush = '';
+    lastPush = ''; push();
   }
   function screens() { const out = {}; for (const id of Object.keys(S.P)) if (!id.startsWith('tv')) out[id] = screenFor(id); return out; }
   // Photos : bonne année 1 point, bon mois 1 point, les deux 3 points.
@@ -666,6 +687,7 @@ function startHost() {
           <div class="players">${pls(t).map(e => plChip(e) + `<button class="alt" style="min-height:32px;padding:0 10px" data-sw="${e[0]}" title="Changer d'équipe">⇄</button>`).join('') || '<span class="muted">Personne pour l\u2019instant</span>'}${santas().filter(x => x.t === t).map(x => `<span class="pl wait" title="Moyenne de l\u2019équipe">${esc(x.n)} <span class="muted">${x.s}</span></span>`).join('')}</div></div>`).join('')}
         <div class="row" style="margin-top:28px">
           <button data-go="quiz">Commencer par le quiz</button>
+          ${db ? `<button class="alt" data-open="1">${S.open === false ? '🔒 Inscriptions fermées : rouvrir' : '🔓 Fermer les inscriptions'}</button>` : ''}
           <button class="alt" data-reset="1">Nouvelle partie (scores à zéro)</button>
           <button class="danger" data-wipe="1">Nouvelle partie (remise totale à zéro)</button>
         </div>
@@ -1117,6 +1139,7 @@ function startHost() {
     else if (d.v === 'final') { confirmFinal(); return; }
     else if (d.v) { S.view = d.v; }
     else if (d.go) { S.view = d.go; }
+    else if (d.open) { S.open = S.open === false; if (room) room.child('meta/open').set(S.open); }
     else if (d.sc) { const [t, n] = d.sc.split(':').map(Number); S.teams[t].b += n; }
     else if (d.adm) { admOpen = !admOpen; renderAdm(); return; }
     else if (d.ap) { const [id, n] = d.ap.split(':'); const p = S.P[id]; if (p) p.s += +n; }
@@ -1273,8 +1296,13 @@ function startHost() {
 //                              TÉLÉPHONE
 // =====================================================================
 function startPhone(code) {
-  const pid = store.get('noel-pid', null) || ('p' + rid(10));
-  store.set('noel-pid', pid);
+  if (db && !startPhone.ready) {
+    app.innerHTML = `<div class="phone"><div class="card"><p class="mid">Connexion…</p></div></div>`;
+    authReady.then(() => { startPhone.ready = true; startPhone(code); });
+    return;
+  }
+  const pid = authUid || store.get('noel-pid', null) || ('p' + rid(10));
+  if (!authUid) store.set('noel-pid', pid);
   let me = store.get('noel-me-' + code, null);
   let screen = null, hintAt = 0, hintKey = '', lockAt = 0, lockKey = 0, yGuess = null, mGuess = 0, gKey = '', cEnd = 0, cKey = '';
   if (!db) {
@@ -1286,7 +1314,12 @@ function startPhone(code) {
 
   function join() {
     const ref = room.child('players/' + pid);
-    ref.update({name: me.name, online: true});
+    ref.update({name: me.name, online: true}).catch(() => {
+      // Refusé : les inscriptions sont fermées par l'organisateur.
+      room.child('screens/' + pid).off(); ref.child('name').off(); db.ref('.info/connected').off();
+      store.set('noel-me-' + code, null); me = null; form();
+      const c = document.querySelector('#jf'); if (c) c.insertAdjacentHTML('afterbegin', '<p class="mid err">Les inscriptions sont fermées. Demande à l\u2019organisateur de les rouvrir.</p>');
+    });
     ref.child('online').onDisconnect().set(false);
     db.ref('.info/connected').on('value', s => { if (s.val() === true) { ref.child('online').set(true); ref.child('online').onDisconnect().set(false); } });
     room.child('screens/' + pid).on('value', s => { screen = s.val(); draw(); });
